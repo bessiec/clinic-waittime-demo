@@ -232,3 +232,11 @@ a day deletes and rebuilds it. With two servers up (port 8000 and a second one o
 one server rebuilt the file while another still had it open. Fix: each server process now keeps its live runs
 in its own folder, `runs/live/p<process id>/`, and removes folders left by stopped servers at startup.
 Checked by starting and finishing the same day on two servers at once: both finished, no error.
+
+**2026-11-27 · Very busy wording (planned change, not a bug).** Two things found while building it.
+(1) The gates spot a wait time in patient text by looking for "N min"; a page saying "2–4 hours" would have
+slipped past G2 (no wait time on stale data). The detector now recognizes hours in English and Spanish before
+any page uses them. (2) AI patients read the page word for word, so the new wording changes their prompts and
+the recorded demo no longer replays (call 6, Mr. Chen at 1:20 PM). The web server now starts without the demo
+preview when that happens; the demo needs re-recording. Scripted suite: X10 passes on all 140 days, no other
+score changed, gates pass.

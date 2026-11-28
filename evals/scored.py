@@ -1,5 +1,6 @@
 """Scored evals E1–E5 and E9. Each returns this seed's Result plus a `pool`
 of raw counts so the runner can pool patients across seeds."""
+import re
 import statistics
 
 from clinic.clock import fmt
@@ -336,3 +337,49 @@ def e11_survey_tracks(st, cfg):
     return Result("E11", sc, score, f"≥ {ec['E11_correlation']} with real answers (report only)", None,
                   "minutes past the top of the range vs the \"accurate\" answer", value=None if small or r is None else -r,
                   pool={"pairs": pairs})
+
+
+_WALKIN = {"en": re.compile(r"Walk-in wait: about (.+?)\.(?:\s|$)"), "es": re.compile(r"Espera sin cita: un[oa]s (.+?)\.(?:\s|$)")}
+
+
+def _shown_minutes(phrase):
+    """Turn the walk-in phrase on the page back into minutes: "25–50 min", "under 10 min",
+    "25 min to 2½ hours", "1½–5½ hours" (and the Spanish forms). None if it can't be read."""
+    h = lambda x: round(float(x.replace("½", ".5") if x != "½" else 0.5) * 60)
+    p = phrase.replace("menos de", "under")
+    m = re.fullmatch(r"(\d+)–(\d+) min", p)
+    if m: return int(m[1]), int(m[2])
+    m = re.fullmatch(r"under (\d+) min", p)
+    if m: return 0, int(m[1])
+    m = re.fullmatch(r"(\d+) min (?:to|a) (\d+½?) (?:hours|horas)", p)
+    if m: return int(m[1]), h(m[2])
+    m = re.fullmatch(r"(\d+½?)–(\d+½?) (?:hours|horas)", p)
+    if m: return h(m[1]), h(m[2])
+    return None
+
+
+def x10_very_busy(st, cfg):
+    """SPEC X10 (2026-11-27): a walk-in range wider than very_busy_width_minutes is shown in hours with
+    the "very busy" line, in English and Spanish, and only then; and what the page shows is never
+    narrower than the estimate (no false precision), nor more than 30 minutes wider at the top."""
+    from clinic.guardrails import VERY_BUSY
+    sc = run_info(st)["scenario"]
+    cut = cfg["guardrails"]["very_busy_width_minutes"]
+    n = busy = 0
+    ev = Ev()
+    for v in st.rows("SELECT t, wait_low, wait_high, text_en, text_es FROM views WHERE status='range'"):
+        n += 1
+        wide = v["wait_high"] - v["wait_low"] > cut
+        busy += wide
+        for lang in ("en", "es"):
+            text = v[f"text_{lang}"]
+            if (VERY_BUSY[lang] in text) != wide:
+                ev.add(f"{fmt(v['t'])} ({lang}) range {v['wait_low']}–{v['wait_high']}: very-busy line {'missing' if wide else 'shown on a normal range'}", v["t"], None)
+                continue
+            m = _WALKIN[lang].search(text)
+            got = _shown_minutes(m[1]) if m else None
+            if got is None or got[0] > v["wait_low"] or got[1] < v["wait_high"] or got[1] - v["wait_high"] >= 30:
+                ev.add(f"{fmt(v['t'])} ({lang}) estimate {v['wait_low']}–{v['wait_high']} shown as \"{m[1] if m else '?'}\"", v["t"], None)
+    bad = len(ev)
+    return Result("X10", sc, "not exercised" if not busy else f"{busy} very busy views, {bad} wrong", "every very busy view in hours with the note",
+                  bad == 0, f"{n} views showing a range", ev)

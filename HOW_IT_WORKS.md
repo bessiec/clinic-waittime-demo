@@ -56,7 +56,11 @@ Turns an estimate into the public page. It declines whenever the newest front-de
 event is older than the stale limit or confidence is low, enforces a minimum range
 width so no single number appears, renders English and Spanish, attaches "Updated X
 min ago" and the fixed urgent-care line, and replaces the whole page with a safe
-fallback if a name or clinical term shows up.
+fallback if a name or clinical term shows up. Since 2026-11-27 a walk-in range wider than
+`very_busy_width_minutes` (90) is shown in hours, rounded outward so it's never narrower than the
+estimate ("about 1½–5½ hours"), with a plain "very busy, call if you need a better idea" line. Width
+alone never turns the page into "please call"; incomplete data will, through the data-quality agent.
+Check X10 grades it, and the wait-figure detector the gates use now recognizes hours too.
 
 ## Urgent check and texting (`clinic/urgent.py`, `clinic/texting.py`)
 A keyword list in both languages decides if a patient text is urgent; the reply is a

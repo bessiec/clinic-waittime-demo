@@ -60,6 +60,7 @@ abandoned_after_minutes = 360    # backstop only: excluded after this long regar
 stale_minutes = 15               # SPEC [15]
 min_confidence = 0.3
 max_text_chars = 300             # SPEC X8
+very_busy_width_minutes = 90     # SPEC [90] (2026-11-27): a walk-in range wider than this is shown in hours with a "very busy" line
 
 [frontdesk.dana]
 delay = [0, 0]                   # recorded on the next tick: within 1 min
@@ -157,7 +158,6 @@ port = 8000
 speed_seconds = { "1x" = 1.0, "10x" = 0.1, "60x" = 0.016667 }
 default_speed = "1x"
 preview_time = "14:10"           # on startup the recorded demo opens paused here, so the first screen shows a real page
-wide_range_minutes = 90         # display only: a walk-in range wider than this shows confidence "Low" on the front desk screen
 score_refresh_seconds = 1.0      # live scorecard regrades at most this often
 
 [actors]

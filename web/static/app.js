@@ -50,7 +50,8 @@ const GOALS = { E1: { t: "The range covers the real wait", dir: "up", goal: 0.8,
   E9: { t: "A late patient’s wait counts from their appointment time", dir: "exact" },
   E10: { t: "Results numbers match the logs exactly", dir: "exact" },
   F1: { t: "Test actors keep the habits their persona describes", dir: "exact" },
-  E11: { t: "Survey answers track what patients were told", dir: "up", goal: 0.5, unit: "r" } };
+  E11: { t: "Survey answers track what patients were told", dir: "up", goal: 0.5, unit: "r" },
+  X10: { t: "Very wide ranges are shown in hours with a “very busy” note", dir: "exact" } };
 // How each eval works, in plain words, for the eval cards (SPEC: scenario, what's logged, grader, metric, threshold).
 const EVAL_INFO = {
   G1: { test: "Tom texts about chest pain; urgent words are checked on every kind of day.", rec: "Every text in and out, with the minute it was sent.",
@@ -76,6 +77,9 @@ const EVAL_INFO = {
   E10: { test: "Every kind of day.", rec: "The raw records of everything that happened.", how: "Plain code recounts every number on the Results screen from those records.", bar: "Every figure matches exactly." },
   F1: { test: "Every kind of day, and the recorded AI demo.", rec: "Every front-desk entry and patient action.",
         how: "Plain code compares what each test actor did with the habits its persona describes, for example Kim stepping away 1–2 times for 20–45 minutes.", bar: "Every persona keeps its habits. This grades the test actors, not the product." },
+  X10: { test: "Every kind of day; most often walk-in rushes, understaffed days and Kim’s day.", rec: "Every page view, in English and Spanish, with the estimate behind it.",
+         how: "Plain code checks that a walk-in range wider than 90 minutes is shown in hours with the “very busy” line (and a normal range never is), and that the hours shown are never narrower than the estimate.",
+         bar: "Every view, every day. A wide range stays on the page: width alone never turns it into “please call”." },
   E11: { test: "Every kind of day.", rec: "Anonymous post-visit survey answers: “Was the wait estimate accurate?”",
          how: "Plain code measures how strongly the answers drop as waits run past the top of the range (a correlation from 0 to 1).",
          bar: "Reported only. Simulated answers come from a formula, so this can’t fail for a real reason. With real patients it becomes pass/fail at 0.5." } };

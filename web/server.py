@@ -167,8 +167,14 @@ class Session:
         rec, _ = demo_paths(self.cfg)
         if not rec.exists():
             return
-        self.start(None, None, "persona", demo=True)
-        self.step(parse(self.cfg["ui"]["preview_time"]) - parse(self.cfg["clinic"]["open"]))
+        try:
+            self.start(None, None, "persona", demo=True)
+            self.step(parse(self.cfg["ui"]["preview_time"]) - parse(self.cfg["clinic"]["open"]))
+        except Exception as e:   # e.g. the product changed what patients see, so the recording no longer matches
+            print(f"Demo preview skipped: {e}. Re-record with python3 -m evals.demo_run.", flush=True)
+            with self.lock:
+                self.director = self.store = self.source = None
+                self.mode, self.running = None, False
 
     def step(self, n=1):
         with self.lock:
@@ -263,7 +269,7 @@ class Session:
             meta = {"label": LABEL, "scenarios": {k: v["description"] for k, v in SCENARIOS.items()},
                     "holdouts": [k for k, v in SCENARIOS.items() if v["holdout"]],
                     "speeds": list(self.cfg["ui"]["speed_seconds"]), "speed": self.speed,
-                    "default_seed": self.cfg["run"]["seed"], "wide_range_minutes": self.cfg["ui"]["wide_range_minutes"]}
+                    "default_seed": self.cfg["run"]["seed"], "wide_range_minutes": self.cfg["guardrails"]["very_busy_width_minutes"]}
             if self.store is None:
                 return {"meta": meta, "loaded": False}
             now = self.now()
