@@ -55,42 +55,7 @@
 <main id="view-clinic" class="view" aria-label="Clinic view">
   <!-- 1–2: what it looks like, what it is -->
   <section class="hero" aria-label="What it is">
-    <div class="hero-phone">
-      <div class="col-head">What a patient sees</div>
-      <div class="phone mini"><div class="screen">
-        <div class="phone-top"><span>Clinic wait times</span><span class="phone-sim">Simulation, synthetic data</span></div>
-        <div class="phone-body"><div id="hero-page" class="page"><p class="muted">Loading…</p></div></div>
-      </div></div>
-      <p class="note" id="hero-note"></p>
-    </div>
-    <div class="hero-text">
-      <div class="eyebrow">A working prototype</div>
-      <h1>Honest wait times for walk-in clinics</h1>
-      <p class="lede">Patients see a range, never a single number. When the front desk falls behind, the page says “please call” instead of guessing.</p>
-      <ul class="ticks">
-        <li>A range, with “updated X min ago” on every view</li>
-        <li>“Please call the clinic” when the data isn’t reliable</li>
-        <li>A person approves anything that moves someone in line</li>
-      </ul>
-      <div class="hero-cta">
-        <button id="demo" class="btn primary big">▶ Watch the demo</button>
-        <a href="#setup" class="btn ghost" id="try-own">Or try your own day ↓</a>
-      </div>
-      <p class="small muted">About 4 minutes: a recorded afternoon where AI plays the front desk and the patients. Free; it replays a recording.</p>
-    </div>
-  </section>
-
-  <!-- 3: the demo -->
-  <section class="demo-sec" id="demo-sec" aria-label="The demo">
-    <div class="sec-head"><span class="secnum">1</span><div><h2>The demo</h2><p class="small muted">Play the afternoon and watch what patients and the front desk see, minute by minute.</p></div></div>
-    <div id="runbar-slot"></div>
-    <article class="caption" aria-live="polite">
-      <div class="cap-time mono"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="cap-time">Not started</span></div>
-      <div class="cap-text"><h3 id="cap-title">Press “Watch the demo” to start</h3>
-      <p id="cap-body">A recorded afternoon at a small clinic, from opening to close.</p></div>
-    </article>
-    <div class="stage">
-    <section class="phone-col" aria-label="Patient phone">
+    <section class="phone-col hero-phone" aria-label="Patient phone">
       <div class="col-head">What the patient sees</div>
       <div class="phone-ctl">
         <label class="small">Viewing as <select id="pid"></select></label>
@@ -109,6 +74,33 @@
       <p class="note">The page text is shown word for word as the safety rules produced it. What you see is what the checks grade.</p>
     </section>
 
+    <div class="hero-text">
+      <div class="eyebrow">A working prototype</div>
+      <h1>Honest wait times for walk-in clinics</h1>
+      <p class="lede">Patients see a range, never a single number. When the front desk falls behind, the page says “please call” instead of guessing.</p>
+      <ul class="ticks">
+        <li>A range, with “updated X min ago” on every view</li>
+        <li>“Please call the clinic” when the data isn’t reliable</li>
+        <li>A person approves anything that moves someone in line</li>
+      </ul>
+      <div class="hero-cta">
+        <button id="demo" class="btn primary big">▶ Watch the demo</button>
+        <a href="#setup" class="btn ghost" id="try-own">Or try your own day ↓</a>
+      </div>
+      <p class="small muted">About 4 minutes: a recorded afternoon where AI plays the front desk and the patients. Free; it replays a recording.</p>
+    </div>
+    <div id="runbar-slot" class="hero-runbar"></div>
+  </section>
+
+  <!-- 3: the demo -->
+  <section class="demo-sec" id="demo-sec" aria-label="The demo">
+    <div class="sec-head"><span class="secnum">1</span><div><h2>Minute by minute</h2><p class="small muted">What’s happening at this minute, and what the front desk sees. Play it with the bar above.</p></div></div>
+    <article class="caption" aria-live="polite">
+      <div class="cap-time mono"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="cap-time">Not started</span></div>
+      <div class="cap-text"><h3 id="cap-title">Press “Watch the demo” to start</h3>
+      <p id="cap-body">A recorded afternoon at a small clinic, from opening to close.</p></div>
+    </article>
+    <div class="stage">
     <section class="desk-col" aria-label="Staff console">
       <div class="col-head">What the front desk sees</div>
       <div class="tablet">

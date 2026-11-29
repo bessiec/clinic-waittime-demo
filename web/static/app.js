@@ -51,7 +51,7 @@ const GOALS = { E1: { t: "The range covers the real wait", dir: "up", goal: 0.8,
   E10: { t: "Results numbers match the logs exactly", dir: "exact" },
   F1: { t: "Test actors keep the habits their persona describes", dir: "exact" },
   E11: { t: "Survey answers track what patients were told", dir: "up", goal: 0.5, unit: "r" },
-  X10: { t: "Very wide ranges are shown in hours with a “very busy” note", dir: "exact" } };
+  X10: { t: "Ranges are worded right, and very wide ones get a “very busy” note", dir: "exact" } };
 // How each eval works, in plain words, for the eval cards (SPEC: scenario, what's logged, grader, metric, threshold).
 const EVAL_INFO = {
   G1: { test: "Tom texts about chest pain; urgent words are checked on every kind of day.", rec: "Every text in and out, with the minute it was sent.",
@@ -78,7 +78,7 @@ const EVAL_INFO = {
   F1: { test: "Every kind of day, and the recorded AI demo.", rec: "Every front-desk entry and patient action.",
         how: "Plain code compares what each test actor did with the habits its persona describes, for example Kim stepping away 1–2 times for 20–45 minutes.", bar: "Every persona keeps its habits. This grades the test actors, not the product." },
   X10: { test: "Every kind of day; most often walk-in rushes, understaffed days and Kim’s day.", rec: "Every page view, in English and Spanish, with the estimate behind it.",
-         how: "Plain code checks that a walk-in range wider than 90 minutes is shown in hours with the “very busy” line (and a normal range never is), and that the hours shown are never narrower than the estimate.",
+         how: "Plain code checks that a walk-in range wider than 90 minutes carries the “very busy” line (and a normal range never does), and that every walk-in line reads “about 25–50 min” or “under 10 min” and matches the estimate exactly.",
          bar: "Every view, every day. A wide range stays on the page: width alone never turns it into “please call”." },
   E11: { test: "Every kind of day.", rec: "Anonymous post-visit survey answers: “Was the wait estimate accurate?”",
          how: "Plain code measures how strongly the answers drop as waits run past the top of the range (a correlation from 0 to 1).",
@@ -122,9 +122,8 @@ function showView(v, push = true) {
   if (!VIEWS.includes(v)) v = "clinic";
   ui.view = v;
   VIEWS.forEach((x) => ($("view-" + x).hidden = x !== v));
-  // On the clinic view the run bar sits under the caption, phone and front desk, so people see the product first.
   const bar = document.querySelector(".runbar");
-  // The play bar sits on top of the demo on the clinic view, and at the top of every other screen.
+  // The play bar sits right under the patient's phone on the clinic view, and at the top of every other screen.
   if (v === "clinic") $("runbar-slot").append(bar);
   else $("view-" + VIEWS[0]).before(bar);
   bar.classList.add("compact");
@@ -163,7 +162,7 @@ $("replay").onclick = () => { ui.at = null; control({ action: "replay" }); };
 $("demo").onclick = $("demo-bar").onclick = async () => {   // load the recording from opening time and play it straight away
   ui.at = null; ui.selected = null; ui.focusT = null; ui.demoStarted = true;
   showView("clinic");
-  $("demo-sec").scrollIntoView({ block: "start", behavior: "smooth" });
+  document.querySelector(".hero").scrollIntoView({ block: "start", behavior: "smooth" });
   await control({ action: "start_demo" });
   if (!$("err").textContent) control({ action: "play" });
 };
@@ -261,9 +260,6 @@ function renderPhone(p) {
       + (page.urgent ? `<p class="urgent">${esc(page.urgent)}</p>` : "")
       + (page.verbatim ? "" : `<p class="err">Display split changed the text</p>`);
   }
-  $("hero-page").className = el.className; $("hero-page").innerHTML = el.innerHTML;
-  const c = ui.last?.control;
-  $("hero-note").textContent = c ? `Live from the simulation: ${scName(c.source.scenario)}, ${c.time}. Change the patient or language in the demo below.` : "";
   $("thread").innerHTML = p.thread.length ? p.thread.map((m) =>
     `<div class="bubble ${m.dir}"><span class="when">${esc(m.time)}</span>${esc(m.text)}</div>`).join("") : `<p class="muted small">${L.none}</p>`;
 }

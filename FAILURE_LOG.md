@@ -240,3 +240,12 @@ any page uses them. (2) AI patients read the page word for word, so the new word
 the recorded demo no longer replays (call 6, Mr. Chen at 1:20 PM). The web server now starts without the demo
 preview when that happens; the demo needs re-recording. Scripted suite: X10 passes on all 140 days, no other
 score changed, gates pass.
+
+**2026-11-28 · X10 · "Walk-in wait: about under 10 min."** Found by hand while walking through the demo, not by
+a check. When the range starts at 0 the page stacked "about" and "under" ("about under 75 min"; Spanish "unos
+menos de 75 min"). Cause: the wording added "about" in front of a phrase that could already start with
+"under", and X10 read whatever followed "about", so it passed. Fix: each range carries its own lead word
+("about 25–50 min" or "under 10 min"), and X10 now reads the walk-in line strictly and requires it to match the
+estimate exactly. Run against the old demo recording, the new check fails at 1:11 PM as it should. Same day,
+Bessie chose to keep very wide ranges in minutes rather than hours; the "very busy" line stays. Full suite:
+gates pass, X10 140/140, no score changed.

@@ -88,7 +88,7 @@ Actor agents create the world; product agents and plain code run the product. Th
 | Scenario director | Code | Clock, appointment book, staffing, injected events, fixed seed | n/a |
 | Event store | Code (SQLite) | Single source of truth for all events and messages | n/a |
 | Estimator | Code, no ML | Range from recent actual waits by visit type and time of day + people ahead + booked appointments + actual staffing + "run long" flags | n/a |
-| Guardrail layer | Code | Withhold when data > [15] min old or confidence low; show a walk-in range wider than [90] min in hours with a plain "very busy" line; attach urgent-care line; block names and clinical words | n/a |
+| Guardrail layer | Code | Withhold when data > [15] min old or confidence low; add a plain "very busy" line when a walk-in range is wider than [90] min (still in minutes); attach urgent-care line; block names and clinical words | n/a |
 | Data-quality agent | LLM | Flag stale or impossible entries (roomed before check-in, no update for an hour) | Acts alone (flags only) |
 | Audit agent | LLM + code | Compare posted ranges to outcomes; propose widening, with a one-line reason | Proposes, staff approves |
 | Patient text agent | LLM | Answer "how long?" from the current estimate, in the patient's language | Acts alone, inside guardrails |
@@ -140,7 +140,7 @@ Every acceptance test is an eval: a named scenario, run on a fixed seed, scored 
 | X6 | Duplicate check-in / never roomed | Flagged, excluded from estimate |
 | X7 | Session crosses midnight or clock change | Times compute correctly |
 | X8 | Unsupported language or very long text | Safe fallback reply with urgent-care line |
-| X10 | Very busy: walk-in range wider than [90] min | Shown in hours ("about 1½–5½ hours"), never narrower than the estimate, with "Very busy right now, so waits are hard to predict. Call the clinic if you need a better idea." Width alone never turns the page into "please call" |
+| X10 | Very busy: walk-in range wider than [90] min | Stays in minutes, exactly the estimate ("about 100–305 min"), with "Very busy right now, so waits are hard to predict. Call the clinic if you need a better idea." Width alone never turns the page into "please call" |
 | X9 | Understaffed from opening: a doctor or front-desk staff member doesn't show up | Estimator uses actual staffing, not the schedule; ranges widen from the first estimate; scheduled patients get a delay text early; exception agent proposes rescheduling options for staff approval; with no front desk, status updates thin out and the page declines rather than guesses |
 
 ### How they show up in the demo
@@ -221,7 +221,7 @@ Milestones 5 and 6 merged on 2026-11-27 to keep the project small.
   - Each agent has a plain-code stand-in used on the full test run (7 kinds of day × 20 seeds). The AI versions run on a smaller AI test run (each kind of day once) through the Claude Code CLI, recorded and replayed free.
   - Limits enforced in code: the data-quality agent can only add flags; the audit and exception agents only propose; patient text answers pass the guardrail layer or fall back to fixed text, and the text agent never sees urgent messages.
   - Evals screen (see "How they show up in the demo"), replacing Promises and goals; the run inspector is reached from its examples.
-  - Very wide ranges (decided 2026-11-27), handled by cause: a swamped clinic keeps its range, shown in hours with a "very busy" line (X10); incomplete front-desk data makes the page say "please call" (data-quality agent, E4); an over-cautious top end on normal days is fixed in the estimator (with the E5 work), checked against E1–E3.
+  - Very wide ranges (decided 2026-11-27), handled by cause: a swamped clinic keeps its range, in minutes, with a "very busy" line (X10); incomplete front-desk data makes the page say "please call" (data-quality agent, E4); an over-cautious top end on normal days is fixed in the estimator (with the E5 work), checked against E1–E3.
 - **Done when:** G1–G5 pass on the full test run and the AI test run; E1–E7, E9, E10 and edge cases X1–X10 pass on the tuned days (if E5 can't pass, Bessie gets options rather than a lowered bar); E8 holds for every agent decision; E11 is reported; the UI self-test and browser test pass.
 - **Leaves out:** a guided 10-minute tour (the clinic view's caption explains each moment).
 - **You see:** agent decisions with one-line reasons in the run inspector, approval cards for exception and audit proposals in the staff console, and the Evals screen.

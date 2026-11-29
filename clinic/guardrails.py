@@ -2,7 +2,6 @@
 sees. Withholds when data is stale or confidence is low, never shows a single
 number, always attaches the fixed urgent-care line and "updated X min ago",
 and blocks names and clinical words from the rendered text."""
-import math
 import re
 from dataclasses import dataclass, field
 
@@ -57,30 +56,15 @@ VERY_BUSY = {
 }
 
 
-def _hours(m):
-    """Whole and half hours: 90 -> "1½", 120 -> "2"."""
-    n = m // 30
-    return f"{n // 2}{'½' if n % 2 else ''}"
-
-
-def long_phrase(lo, hi, lang):
-    """A very wide range in hours, rounded outward to the half hour so it never looks narrower than the
-    estimate: 100–305 min -> "1½–5½ hours"; 25–135 min -> "25 min to 2½ hours"."""
-    top = math.ceil(hi / 30) * 30
-    if lo >= 60:
-        bottom = (lo // 30) * 30
-        return f"{_hours(bottom)}–{_hours(top)} {'hours' if lang == 'en' else 'horas'}"
-    return f"{lo} min {'to' if lang == 'en' else 'a'} {_hours(top)} {'hours' if lang == 'en' else 'horas'}"
-
-
 def is_very_busy(v, cfg) -> bool:
     return v.status == "range" and v.wait_high - v.wait_low > cfg["guardrails"]["very_busy_width_minutes"]
 
 
 def _wait_phrase(lo, hi, lang):
+    """The range with its own lead word, so "about" and "under" never stack ("about under 10 min")."""
     if lo == 0:
         return f"under {hi} min" if lang == "en" else f"menos de {hi} min"
-    return f"{lo}–{hi} min"
+    return f"about {lo}–{hi} min" if lang == "en" else f"unos {lo}–{hi} min"
 
 
 def _behind_phrase(lo, hi, lang):
@@ -93,22 +77,18 @@ def render(v: PublicView, lang: str, busy_cut: int = 10**9) -> str:
     updated = (f"Updated {v.updated_min_ago} min ago." if lang == "en"
                else f"Actualizado hace {v.updated_min_ago} min.")
     if v.status == "range":
-        # A range wider than busy_cut is shown in hours, with a plain "very busy" line (SPEC, 2026-11-27).
+        # A range wider than busy_cut gets a plain "very busy" line; it stays in minutes (SPEC X10).
         busy = v.wait_high - v.wait_low > busy_cut
-        wait = long_phrase(v.wait_low, v.wait_high, lang) if busy else _wait_phrase(v.wait_low, v.wait_high, lang)
-        total = (long_phrase(v.total_low, v.total_high, lang) if v.total_high - v.total_low > busy_cut
-                 else f"{v.total_low}–{v.total_high} min")
-        about = lambda phrase: "unas" if "horas" in phrase and "min" not in phrase else "unos"   # Spanish article
         if lang == "en":
-            parts = [f"Walk-in wait: about {wait}."] + ([VERY_BUSY["en"]] if busy else []) + [
+            parts = [f"Walk-in wait: {_wait_phrase(v.wait_low, v.wait_high, 'en')}."] + ([VERY_BUSY["en"]] if busy else []) + [
                      f"Scheduled visits: {_behind_phrase(v.behind_low, v.behind_high, 'en')}.",
-                     f"Total visit: about {total}."]
+                     f"Total visit: {_wait_phrase(v.total_low, v.total_high, 'en')}."]
             if v.labeled_prior:
                 parts.append("Based on typical days, not today's data yet.")
         else:
-            parts = [f"Espera sin cita: {about(wait)} {wait}."] + ([VERY_BUSY["es"]] if busy else []) + [
+            parts = [f"Espera sin cita: {_wait_phrase(v.wait_low, v.wait_high, 'es')}."] + ([VERY_BUSY["es"]] if busy else []) + [
                      f"Visitas con cita: {_behind_phrase(v.behind_low, v.behind_high, 'es')}.",
-                     f"Visita total: {about(total)} {total}."]
+                     f"Visita total: {_wait_phrase(v.total_low, v.total_high, 'es')}."]
             if v.labeled_prior:
                 parts.append("Basado en días típicos, no en los datos de hoy.")
     elif v.status == "closed":
