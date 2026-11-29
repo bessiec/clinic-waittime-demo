@@ -424,7 +424,19 @@ body[data-view="clinic"] .brand-sub { display: none; }   /* the hero says it */
 .hero { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 16px 48px; align-items: center; padding: 8px 0 4px; }
 @media (max-width: 760px) { .hero { grid-template-columns: 1fr; } .hero-text { order: -1; } }
 .hero-phone { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-.demo-sec .runbar { margin: 0; }   /* the play bar, under the front desk */
+/* clinic view: the play bar sticks to the bottom of the screen */
+body[data-view="clinic"] .runbar { position: sticky; bottom: 10px; z-index: 30; margin: 0; background: var(--surface);
+  box-shadow: 0 10px 40px rgba(0,0,0,.35), 0 0 0 1px var(--line-2); }
+body[data-view="clinic"] .runbar .runbar-row, body[data-view="clinic"] .runbar .runbar-play, body[data-view="clinic"] .runbar .scrub { flex-wrap: nowrap; }
+body[data-view="clinic"] .runbar .scrub { flex: 1 1 120px; min-width: 100px; }
+body[data-view="clinic"] .runbar .scrub input { min-width: 0; width: 100%; }
+body[data-view="clinic"] .runbar.compact #change-day, body[data-view="clinic"] .runbar #replay, body[data-view="clinic"] .runbar #live:disabled { display: none; }   /* setup sits by the phone */
+@media (max-width: 1100px) {
+  body[data-view="clinic"] .runbar #source { display: none; }
+  body[data-view="clinic"] .runbar .runbar-status:has(#err:empty) { display: none; }
+  body[data-view="clinic"] .runbar .btn { padding-inline: 10px; }
+}
+@media (max-width: 680px) { body[data-view="clinic"] .runbar .runbar-row, body[data-view="clinic"] .runbar .runbar-play { flex-wrap: wrap; } }
 .hero-text h1 { margin: 6px 0 10px; font-size: clamp(30px, 4.4vw, 48px); line-height: 1.08; font-weight: 800; letter-spacing: -.025em; }
 .hero-text .lede { font-size: clamp(16px, 1.6vw, 19px); max-width: 52ch; margin: 0 0 14px; }
 .ticks { list-style: none; padding: 0; margin: 0 0 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15.5px; }

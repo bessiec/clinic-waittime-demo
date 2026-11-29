@@ -123,8 +123,9 @@ function showView(v, push = true) {
   ui.view = v;
   VIEWS.forEach((x) => ($("view-" + x).hidden = x !== v));
   const bar = document.querySelector(".runbar");
-  // The play bar sits under the front desk panel on the clinic view, and at the top of every other screen.
-  if (v === "clinic") $("runbar-slot").append(bar);
+  // On the clinic view the play bar is the last thing on the page and sticks to the bottom of the screen,
+  // like a video player's controls, so it never sits between the phone and the story. Other screens: on top.
+  if (v === "clinic") $("view-clinic").append(bar);
   else $("view-" + VIEWS[0]).before(bar);
   bar.classList.add("compact");
   document.body.dataset.view = v;
