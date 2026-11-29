@@ -123,7 +123,7 @@ function showView(v, push = true) {
   ui.view = v;
   VIEWS.forEach((x) => ($("view-" + x).hidden = x !== v));
   const bar = document.querySelector(".runbar");
-  // The play bar sits right under the patient's phone on the clinic view, and at the top of every other screen.
+  // The play bar sits under the front desk panel on the clinic view, and at the top of every other screen.
   if (v === "clinic") $("runbar-slot").append(bar);
   else $("view-" + VIEWS[0]).before(bar);
   bar.classList.add("compact");
@@ -175,7 +175,6 @@ $("demo").onclick = $("demo-bar").onclick = async () => {   // load the recordin
 };
 // "Try a different day": open the setup panel under the demo and bring it into view.
 function openSetup() { showView("clinic"); $("setup").open = true; $("setup").scrollIntoView({ block: "center", behavior: "smooth" }); }
-$("try-own").onclick = (e) => { e.preventDefault(); openSetup(); };
 $("scenario").onchange = $("approver").onchange = showRunHints;
 $("change-day").onclick = openSetup;
 // Pick a new patient mix (the run's seed). The number is recorded, so the day still replays exactly.

@@ -85,16 +85,55 @@
       </ul>
       <div class="hero-cta">
         <button id="demo" class="btn primary big">▶ Watch the demo</button>
-        <a href="#setup" class="btn ghost" id="try-own">Or try your own day ↓</a>
       </div>
       <p class="small muted">About 4 minutes: a recorded afternoon where AI plays the front desk and the patients. Free; it replays a recording.</p>
+      <details class="setup card" id="setup">
+        <summary><b>Try a different day</b> <span class="small muted">· pick the kind of day and the crowd, and decide approvals yourself</span></summary>
+        <div class="setup-body">
+          <div class="path path-sim">
+        <div class="field field-day">
+          <label class="field-label" for="scenario">Kind of day</label>
+          <select id="scenario"></select>
+          <p class="hint"><span id="scenario-desc"></span> <a href="#about-days" class="more" data-more="days">All kinds of day</a></p>
+        </div>
+        <div class="field field-seed">
+          <label class="field-label" for="seed">Patient mix</label>
+          <div class="mix-row"><input id="seed" type="number" min="0" step="1" aria-describedby="mix-hint">
+            <button type="button" id="shuffle" class="btn" title="Pick a new patient mix">Try a different crowd</button></div>
+          <p class="hint" id="mix-hint">Who shows up, when, and how long visits take. Same number, same afternoon. <a href="#about-seed" class="more" data-more="seed">How this works</a></p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="approver">Approvals by</label>
+          <select id="approver">
+            <option value="persona">the front desk</option>
+            <option value="human">me</option>
+          </select>
+          <p class="hint" id="approver-desc"></p>
+        </div>
+        <div class="field">
+          <span class="field-label">&nbsp;</span>
+          <button id="start" class="btn primary">Run simulation</button>
+          <p class="hint">People follow written rules, computed live. Free.</p>
+        </div>
+          </div>
+    <details class="about" id="about">
+      <summary class="sr-only">About kinds of day and patient mixes</summary>
+      <div class="about-body">
+        <section id="about-days"><h3>Kinds of day</h3><dl id="days-list"></dl></section>
+        <section id="about-seed"><h3>Patient mix</h3>
+          <p>The kind of day sets the situation, like Kim on the desk with a 3 PM rush. The patient mix picks the particular crowd: who walks in and when, and how long each visit takes.</p>
+          <p>The same number always plays out exactly the same afternoon, so a problem can be found again and re-checked after a fix. “Try a different crowd” picks a new number. The tests run 20 patient mixes of every kind of day.</p></section>
+        <button type="button" class="btn small" id="about-close">Close</button>
+      </div>
+    </details>
+        </div>
+      </details>
     </div>
-    <div id="runbar-slot" class="hero-runbar"></div>
   </section>
 
   <!-- 3: the demo -->
   <section class="demo-sec" id="demo-sec" aria-label="The demo">
-    <div class="sec-head"><span class="secnum">1</span><div><h2>Minute by minute</h2><p class="small muted">What’s happening at this minute, and what the front desk sees. Play it with the bar above.</p></div></div>
+    <div class="sec-head"><span class="secnum">1</span><div><h2>Minute by minute</h2><p class="small muted">What’s happening at this minute, and what the front desk sees. The play bar is below.</p></div></div>
     <article class="caption" aria-live="polite">
       <div class="cap-time mono"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="cap-time">Not started</span></div>
       <div class="cap-text"><h3 id="cap-title">Press “Watch the demo” to start</h3>
@@ -127,47 +166,7 @@
       </div>
     </section>
     </div>
-    <details class="setup card" id="setup">
-      <summary><b>Try a different day</b> <span class="small muted">· pick the kind of day and the crowd, and decide approvals yourself</span></summary>
-      <div class="setup-body">
-        <div class="path path-sim">
-      <div class="field field-day">
-        <label class="field-label" for="scenario">Kind of day</label>
-        <select id="scenario"></select>
-        <p class="hint"><span id="scenario-desc"></span> <a href="#about-days" class="more" data-more="days">All kinds of day</a></p>
-      </div>
-      <div class="field field-seed">
-        <label class="field-label" for="seed">Patient mix</label>
-        <div class="mix-row"><input id="seed" type="number" min="0" step="1" aria-describedby="mix-hint">
-          <button type="button" id="shuffle" class="btn" title="Pick a new patient mix">Try a different crowd</button></div>
-        <p class="hint" id="mix-hint">Who shows up, when, and how long visits take. Same number, same afternoon. <a href="#about-seed" class="more" data-more="seed">How this works</a></p>
-      </div>
-      <div class="field">
-        <label class="field-label" for="approver">Approvals by</label>
-        <select id="approver">
-          <option value="persona">the front desk</option>
-          <option value="human">me</option>
-        </select>
-        <p class="hint" id="approver-desc"></p>
-      </div>
-      <div class="field">
-        <span class="field-label">&nbsp;</span>
-        <button id="start" class="btn primary">Run simulation</button>
-        <p class="hint">People follow written rules, computed live. Free.</p>
-      </div>
-        </div>
-  <details class="about" id="about">
-    <summary class="sr-only">About kinds of day and patient mixes</summary>
-    <div class="about-body">
-      <section id="about-days"><h3>Kinds of day</h3><dl id="days-list"></dl></section>
-      <section id="about-seed"><h3>Patient mix</h3>
-        <p>The kind of day sets the situation, like Kim on the desk with a 3 PM rush. The patient mix picks the particular crowd: who walks in and when, and how long each visit takes.</p>
-        <p>The same number always plays out exactly the same afternoon, so a problem can be found again and re-checked after a fix. “Try a different crowd” picks a new number. The tests run 20 patient mixes of every kind of day.</p></section>
-      <button type="button" class="btn small" id="about-close">Close</button>
-    </div>
-  </details>
-      </div>
-    </details>
+    <div id="runbar-slot"></div>
   </section>
 
   <!-- 4: behind the demo -->
