@@ -260,3 +260,8 @@ why ("The day stopped at 1:19 PM: …"); and once the preview finds the recordin
 says it needs re-recording instead of starting. Checked: the self-test passes 18/18 and the click test passes
 11/11; three restarts of the same day in a row ran clean; a broken replay now stops at 1:19 PM with the reason,
 and the next day plays normally.
+
+**2026-11-28 · Demo re-recorded** after the wording changes (very-busy line, "under 10 min"). 182 AI calls, all
+valid, $0 billed (13 min). Gates G1–G5 pass, F1 8/8 personas as written (Kim: one 26-min quiet stretch), X10
+106 very busy views with 0 wrong, no "about under" anywhere. E4 fails on this day (18%) as expected: the open
+fresh-but-incomplete-data problem, next for the data-quality agent. Replay is exact and the web preview loads.
