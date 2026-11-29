@@ -154,7 +154,14 @@ function setupMeta(meta) {
   $("speeds").onclick = (e) => { const s = e.target.dataset.speed; if (s) control({ action: "speed", speed: s }); };
   ui.metaDone = true;
 }
-$("start").onclick = () => { ui.at = null; ui.selected = null; ui.focusT = null; control({ action: "start", scenario: $("scenario").value, seed: +$("seed").value, approver: $("approver").value }); };
+$("start").onclick = async () => {   // load the chosen day, bring the phone into view and play it, like "Watch the demo"
+  ui.at = null; ui.selected = null; ui.focusT = null;
+  await control({ action: "start", scenario: $("scenario").value, seed: +$("seed").value, approver: $("approver").value });
+  if ($("err").textContent) return;   // keep the error in view next to the button
+  $("setup").open = false;
+  document.querySelector(".hero").scrollIntoView({ block: "start", behavior: "smooth" });
+  control({ action: "play" });
+};
 $("play").onclick = () => control({ action: ui.last?.control?.running ? "pause" : "play" });
 $("step").onclick = () => { ui.at = null; control({ action: "step" }); };
 $("toend").onclick = () => { ui.at = null; control({ action: "to_end" }); };

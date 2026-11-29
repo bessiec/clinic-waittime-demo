@@ -29,9 +29,15 @@ await sleep(1500);
 
 // Start a human-approval run of normal_day from the control bar
 await js(`document.getElementById("scenario").value="normal_day"; document.getElementById("seed").value="42"; document.getElementById("approver").value="human"; document.getElementById("start").click(); true`);
-await sleep(1500);
+let playing = "";
+for (let i = 0; i < 50 && !playing.startsWith("Pause"); i++) {   // wait for the day to load and start playing
+  await sleep(100); playing = await js(`document.getElementById("play").textContent + " · " + document.getElementById("clock").textContent`);
+}
+await js(`document.getElementById("play").click(); true`);   // pause, so the steps below start near opening as before
+await sleep(1000);
 // Loaded but not started: the panes must render without an error (the error line catches what poll() swallows)
 const startErr = await js(`document.getElementById("err").textContent`);
+check("Run simulation starts playing, so the button visibly does something", playing.startsWith("Pause"), playing);
 check("Start button loads a run, with no error before the day starts", (await js(`document.getElementById("source").textContent`)).includes("Normal day (patient mix 42)") && (await js(`document.getElementById("source").textContent`)).includes("you approve changes") && !startErr, startErr || "");
 // Step until a proposal card appears
 let cards = 0;
