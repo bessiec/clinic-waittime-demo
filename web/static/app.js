@@ -219,6 +219,7 @@ function renderControl(s) {
   }
   const desk = ui.desk ? ui.desk.split(",")[0] : "the front desk";
   const day = `${scName(src.scenario)} (patient mix ${src.seed})`;
+  if (c.stopped_by) $("err").textContent = `The day stopped at ${c.time}: ${c.stopped_by}`;
   $("source").textContent = c.mode === "review"
     ? `Saved test day: ${day}, from the test run on ${shortDate(src.suite)}. Read only.`
     : src.demo ? `Now playing: the recorded demo · ${day} · AI plays ${desk} at the front desk and the patients`

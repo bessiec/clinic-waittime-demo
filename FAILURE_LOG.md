@@ -249,3 +249,14 @@ menos de 75 min"). Cause: the wording added "about" in front of a phrase that co
 estimate exactly. Run against the old demo recording, the new check fails at 1:11 PM as it should. Same day,
 Bessie chose to keep very wide ranges in minutes rather than hours; the "very busy" line stays. Full suite:
 gates pass, X10 140/140, no score changed.
+
+**2026-11-28 · Found by hand · "sqlite3.OperationalError: disk I/O error" on Watch the demo.** After the wording
+change the recorded demo no longer replays. At startup the server tried the demo preview, which failed at 1:20 PM
+and left that run file open; "Watch the demo" then deleted and rebuilt the same file while the old connection
+still held it, and SQLite on macOS can report a disk I/O error when that happens. The error was raised inside
+the background clock, which killed it: the page said "running" but the clock never moved, with no message. Fix:
+every old run file is closed before a new day rebuilds it; the clock catches errors, stops, and the page shows
+why ("The day stopped at 1:19 PM: …"); and once the preview finds the recording out of date, "Watch the demo"
+says it needs re-recording instead of starting. Checked: the self-test passes 18/18 and the click test passes
+11/11; three restarts of the same day in a row ran clean; a broken replay now stops at 1:19 PM with the reason,
+and the next day plays normally.

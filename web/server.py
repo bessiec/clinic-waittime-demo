@@ -69,6 +69,8 @@ class Session:
         self.store = None
         self.baseline = None
         self.mode = None            # "live" | "review"
+        self.stopped_by = None      # why the clock stopped on an error, shown on the page
+        self.demo_broken = None     # set when the recorded demo no longer matches the product
         self.source = None          # what is loaded, for the control bar
         self.running = False
         self.speed = cfg["ui"]["default_speed"]
@@ -77,6 +79,16 @@ class Session:
         threading.Thread(target=self._ticker, daemon=True).start()
 
     # --- loading ------------------------------------------------------------
+    def _release(self):
+        """Close every open run file before a new day rebuilds it. Deleting and recreating a SQLite file
+        while an old connection still has it open gave "disk I/O error" (2026-11-28)."""
+        for st in {id(x): x for x in (self.store, self.baseline, self.director and self.director.store) if x}.values():
+            try:
+                st.conn.close()
+            except Exception:
+                pass
+        self.director = self.store = self.baseline = None
+
     def start(self, scenario, seed, approver="persona", replay=False, demo=False):
         """demo=True plays the recorded LLM-agent day (Milestone 4) minute by minute.
         It replays the saved agent replies, so watching it calls no model and costs nothing."""
@@ -98,9 +110,15 @@ class Session:
                 actor_kw = {"actors": "replay", "replay_from": str(rec)}
                 if approver == "human":
                     raise ValueError("the AI demo day replays Kim's recorded approvals; use approvals by desk persona")
+                if self.demo_broken and not replay:
+                    raise ValueError("the recorded demo no longer matches what the product shows patients, so it "
+                                     "can't play until it is re-recorded (python3 -m evals.demo_run). "
+                                     "Try a different day works meanwhile")
             if scenario not in SCENARIOS:
                 raise ValueError(f"unknown scenario {scenario}")
             self.running = False
+            self.stopped_by = None
+            self._release()
             base_path = self.live / f"{scenario}_s{seed}_baseline.sqlite"
             Director(scenario, seed, self.cfg, str(base_path), product=False).build().run()
             self.baseline = open_run(str(base_path))
@@ -124,7 +142,8 @@ class Session:
                              "run python3 -m evals to make a new one")
         with self.lock:
             self.running = False
-            self.director = None
+            self.stopped_by = None
+            self._release()
             self.store = probe
             bpath = SUITES / suite / f"{scenario}_s{seed}_baseline.sqlite"
             if not bpath.exists():
@@ -143,8 +162,13 @@ class Session:
             delay = self.cfg["ui"]["speed_seconds"].get(self.speed, 1.0)
             with self.lock:
                 if self.running and self.director is not None:
-                    if not self.director.step():
+                    try:
+                        if not self.director.step():
+                            self.running = False
+                    except Exception as e:   # keep the clock alive; say why the day stopped
+                        traceback.print_exc()
                         self.running = False
+                        self.stopped_by = str(e)
             time.sleep(delay)
 
     def now(self):
@@ -173,8 +197,10 @@ class Session:
         except Exception as e:   # e.g. the product changed what patients see, so the recording no longer matches
             print(f"Demo preview skipped: {e}. Re-record with python3 -m evals.demo_run.", flush=True)
             with self.lock:
-                self.director = self.store = self.source = None
+                self._release()
+                self.source = None
                 self.mode, self.running = None, False
+                self.demo_broken = str(e)
 
     def step(self, n=1):
         with self.lock:
@@ -281,7 +307,8 @@ class Session:
                     "following": at is None or at == now,
                     "can_act": self.mode == "live" and not self.done() and (at is None or at == now),
                     "human_approver": bool(self.director and self.director.approver == "human"),
-                    "queued_actions": len(self.director.human_queue) if self.director else 0}
+                    "queued_actions": len(self.director.human_queue) if self.director else 0,
+                    "stopped_by": self.stopped_by}
             return {"meta": meta, "loaded": True, "control": ctrl,
                     "phone": panes.phone(self.store, t, pid, lang),
                     "staff": panes.staff(self.store, t, self.cfg),
