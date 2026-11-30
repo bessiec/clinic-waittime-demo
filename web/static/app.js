@@ -329,9 +329,10 @@ function renderStaff(st, c) {
   if (key !== ui.inboxKey) {
     ui.inboxKey = key;
     $("inbox").innerHTML = st.inbox.map((i) => `<div class="proposal" data-id="${i.id}">
-        <div class="row" style="justify-content:space-between;align-items:center"><span class="tag k-rule">Suggestion from ${i.source === "exception_stub" ? "the exception stand-in (scripted)" : esc(i.source)}</span><span class="small muted mono">${esc(i.time)}</span></div>
+        <div class="row" style="justify-content:space-between;align-items:center"><span class="tag ${i.source === "exception_agent" ? "k-ai" : "k-rule"}">Suggestion from ${i.source === "exception_stub" ? "fixed rules" + (i.draft_rejected ? " (the AI draft failed a check)" : "") : i.source === "exception_agent" ? "the exception agent (AI)" : esc(i.source)}</span><span class="small muted mono">${esc(i.time)}</span></div>
         <div class="ptitle">${esc(i.name)}: ${esc(i.action === "reslot" ? "put back on the schedule?" : i.action)}</div>
         <div class="small">${esc(i.reason)}</div>
+        ${i.message ? `<div class="small"><b>Text to the patient if approved:</b> ${esc(i.message)}</div>` : ""}
         ${c.human_approver && c.can_act ? `<label class="small" style="font-weight:600">Your reason (required, one line)</label><div class="row"><input placeholder="One-line reason" aria-label="Reason">
           <button data-d="approved">Approve</button><button data-d="rejected">Reject</button></div>`
         : `<div class="small muted">${c.human_approver ? "Go back to now to decide." : "The front desk (simulated) decides this one. To decide yourself, set “Approvals by” to “me” in step 2 and run a simulation."}</div>`}
@@ -483,10 +484,11 @@ const NODES = {
   page: { lane: "product", kind: "out", name: "Patient page and texts", sub: "what patients see",
     job: "A range like “about 25–50 min”, when it was updated, and how to get emergency help. Or, when the data can’t be trusted: “please call the clinic.”",
     autonomy: "Not applicable", built: "Web page and simulated texts (no real SMS)", evals: "Every view checked against all five safety promises", today: "Built." },
-  exception: { lane: "side", kind: "ai", soon: true, name: "Exception agent", sub: "drafts suggestions",
-    job: "Drafts suggestions for late arrivals, missed notices and rescheduling, with a one-line reason.",
-    autonomy: "Suggests only. Staff must approve.", built: "AI agent", evals: "Nothing moves without a logged approval; every suggestion has a logged reason",
-    today: "Not built yet. Today a scripted stand-in drafts the suggestions. The AI version arrives in Milestone 5." },
+  exception: { lane: "side", kind: "ai", name: "Exception agent", sub: "drafts suggestions",
+    job: "When a booked patient checks in late, drafts the one-line reason for staff and the text the patient gets if staff approve. Delay and rescheduling texts come with the edge cases.",
+    autonomy: "Suggests only. Staff must approve.", built: "Fixed rules decide when; an AI agent (Sonnet through Claude Code) drafts the words",
+    evals: "Nothing moves, and no text about someone’s place in line goes out, without a logged approval (safety promise)",
+    today: "Built (Milestone 5, step 3), in the recorded demo only. Code checks each draft: the patient’s language, no names, medical words, times or numbers. If a check fails, the fixed wording is used. On test days the fixed wording is always used, and the text goes out only after an approval." },
   approve: { lane: "side", kind: "staff", name: "Staff approves", sub: "with a one-line reason",
     job: "The front desk, or you running the demo, approves or rejects each suggestion and types why.",
     autonomy: "People decide", built: "Staff console", evals: "Every change to the line must have a logged approval",

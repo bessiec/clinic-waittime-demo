@@ -165,7 +165,8 @@ class LLMDesk:
         if self.inbox:
             lines.append("System suggestions waiting for your OK:")
             for pid_, pr in self.inbox.items():
-                lines.append(f"  #{pid_} about {self.names[pr['pid']]}: {pr['reason']}")
+                lines.append(f"  #{pid_} about {self.names[pr['pid']]}: {pr['reason']}"
+                             + (f" Text to the patient if you OK it: \"{pr['message']}\"" if pr.get("message") else ""))
         lines.append("\nDecide what you do right now. \"enter\": items you type in now, with the status button you "
                      "press. \"forget\": items you'll never get to. Anything not listed stays for later. "
                      "\"run_long\": names to mark. \"decisions\": suggestions you answer now (with a short reason). "

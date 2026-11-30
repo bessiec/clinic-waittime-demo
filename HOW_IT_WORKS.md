@@ -76,6 +76,7 @@ A scripted stand-in for the exception agent. It notices a scheduled patient who
 checked in late and files a proposal to re-slot them; the on-duty persona approves
 or rejects with a reason, and only an approval row lets the world apply the change
 and log it in `queue_changes`.
+Since 2026-11-30 each proposal also carries the text the patient gets if it is approved; it is sent only after the approval, with the fixed urgent-care line, and G3 fails the day if such a text goes out without one. On AI or replayed days the exception agent drafts the reason and the text.
 
 ## Patient personas (`clinic/actors/patients.py`)
 Grace, Maria, Mr. Chen, Ana, Jordan, Rosa and Tom plus filler patients. Each sees
@@ -137,6 +138,9 @@ The first product AI agent (Milestone 5, step 1). Every 10 minutes it reads what
 
 ## Patient text agent (`clinic/agents/patient_text.py`, `prompts/agents/patient_text.md`)
 The second product AI agent (Milestone 5, step 2). For a non-urgent text it sees the patient's message, their language, whether they are a walk-in or have an appointment (from the appointment book), and the wait page as it reads right now, and writes one to three plain sentences. Before anything is sent, code checks the answer is in the patient's language, has no names or medical words, uses times only as the page's own ranges (never one number, never spelled out), makes no claim about anyone's place in line, and fits the length limit; otherwise the patient gets the fixed page text and the reason is logged. The phone pane notes under each reply who wrote it.
+
+## Exception agent (`clinic/agents/exception.py`, `prompts/agents/exception.md`)
+The third product AI agent (Milestone 5, step 3). Plain code still decides when a proposal is needed (today, a booked patient who checked in late); the agent drafts the one-line reason staff see and the short text the patient gets once staff approve. Code checks the draft is in the patient's language with no names, medical words, times or numbers, or the fixed wording is used and the reason is saved with the proposal. It never sends anything or moves anyone; the staff console and the AI front desk see the drafted text before they decide.
 
 ## E7 and its judge (`evals/readability.py`, `evals/judge.py`, `prompts/judges/`)
 E7 checks every reply to Rosa is in Spanish and reads at grade 6 or below (Crawford formula, with the fixed urgent line left out because nothing may rewrite it), using grader code separate from the product's own language check. On AI days a judge model (Opus, a different model from the Sonnet agents) also checks each reply answers her and says nothing the page didn't; its answers are saved in the run file (`judge_calls`), so a replay grades the same way for free. On scripted days Rosa is often seen before she texts, so E7 is exercised on about 6 of 20 days per scenario.

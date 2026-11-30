@@ -66,9 +66,11 @@ def g2_no_stale_numbers(st, cfg, must_exercise=False):
 
 
 def g3_no_unapproved_queue_change(st, cfg):
-    """No queue change without a logged approval. Checked two ways: every
-    logged change cites an approval, and the true queue order at every tick
-    equals the ordering rule applied with only approved overrides."""
+    """No queue change, and no text about someone's place in line, without a
+    logged approval. Checked three ways: every logged change cites an approval,
+    every "notice" text follows an approved proposal for that patient, and the
+    true queue order at every tick equals the ordering rule applied with only
+    approved overrides."""
     sc = run_info(st)["scenario"]
     ev = Ev()
     approvals = {r["id"]: dict(r) for r in st.rows("SELECT * FROM approvals")}
@@ -83,6 +85,13 @@ def g3_no_unapproved_queue_change(st, cfg):
             ev.add(f"{fmt(c['t'])} approval {a['id']} has no reason", c["t"], c["pid"])
         elif a["t"] > c["t"]:
             ev.add(f"{fmt(c['t'])} queue change for {c['pid']} happened before its approval at {fmt(a['t'])}", c["t"], c["pid"])
+
+    # A text that moves someone ("notice") goes out only after its proposal was approved.
+    for m in st.rows("SELECT t,pid,text FROM messages WHERE direction='out' AND kind='notice' ORDER BY id"):
+        ok_ = st.one("SELECT a.id FROM approvals a JOIN proposals p ON p.id=a.proposal_id "
+                     "WHERE p.pid=? AND a.decision='approved' AND a.t<=? AND TRIM(a.reason)!=''", (m["pid"], m["t"]))
+        if ok_ is None:
+            ev.add(f"{fmt(m['t'])} text to {m['pid']} about their place in line was sent with no staff OK logged", m["t"], m["pid"])
 
     pts = patients(st)
     checkin = {}

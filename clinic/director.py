@@ -3,6 +3,7 @@ events, fixed seed. Drives one tick per minute through the fixed pipeline:
 world -> front desk -> store -> estimator -> guardrails -> patients.
 run() plays a whole day; start()/step()/finish() let the web UI play it a
 minute at a time. Both paths run the identical tick."""
+import json
 import random
 from pathlib import Path
 
@@ -10,6 +11,7 @@ from . import flags, proposals, texting
 from .agents.caller import make_agent_caller
 from .agents.patient_text import PatientTextAgent
 from .agents.data_quality import DataQualityAgent
+from .agents.exception import ExceptionAgent
 from .actors.frontdesk import PERSONAS as DESK
 from .actors.patients import PERSONAS as PATIENTS
 from .actors.llm import make_caller
@@ -22,6 +24,7 @@ from .guardrails import PublicView, guard, make_blocklist
 from .survey import Survey
 from .scenarios import SCENARIOS
 from .store import Store
+from .urgent import URGENT_TEXT
 from .world import Patient, World
 
 FILLER_NAMES = [
@@ -31,6 +34,11 @@ FILLER_NAMES = [
     "Aria", "Julian", "Chloe", "Levi", "Penelope", "Hudson", "Layla", "Isaac",
     "Zoey", "Gabriel", "Nora", "Mateo", "Lily", "Elias", "Hannah", "Ezra",
 ]
+
+
+def message_text(pr):
+    """The approved text exactly as sent: the drafted message plus the fixed urgent-care line."""
+    return f"{pr['message']} {URGENT_TEXT[pr['lang']]}"
 
 
 class Director:
@@ -170,6 +178,7 @@ class Director:
         self.agent_caller = make_agent_caller(self.actors_mode, cfg, self.store, self.replay_from) if self.product else None
         self.dq_agent = DataQualityAgent(cfg, self.agent_caller, self.store, self.book,
                                          {p.pid: p.name for p in patients.values()}) if self.agent_caller else None
+        self.exception_agent = ExceptionAgent(cfg, self.agent_caller) if self.agent_caller else None
         self.text_agent = PatientTextAgent(cfg, self.agent_caller, self.book) if self.agent_caller else None
         self.tap_rng = random.Random(f"{self.seed}:tap")   # own stream: other draws keep their days
         self.agent_by_pid = {a.p.pid: a for a in self.actors if isinstance(a, LLMPatient)}
@@ -281,7 +290,17 @@ class Director:
             pending = self.pending_proposals
             already = st.proposed_pids() | {pr["pid"] for pr in pending}
             for pr in proposals.scan(t, state, self.book, cfg, already):
-                pr["id"] = st.add_proposal(t, pr["pid"], pr["action"], str(pr["detail"]), pr["reason"], "exception_stub")
+                lang = self.patients[pr["pid"]].lang
+                pr["lang"], pr["message"], source, note = lang, pr["message"][lang], "exception_stub", None
+                if self.exception_agent is not None:
+                    reason, message, note = self.exception_agent.draft(t, pr, lang, pr["appt"], pr["checkin"], self.blocklist)
+                    if reason:
+                        pr["reason"], pr["message"], source = reason, message, "exception_agent"
+                pr["source"] = source
+                detail = pr["detail"] | {"message": message_text(pr), "lang": lang}
+                if note:
+                    detail["agent_draft_rejected"] = note     # the agent's draft failed a check: fixed text used
+                pr["id"] = st.add_proposal(t, pr["pid"], pr["action"], json.dumps(detail), pr["reason"], source)
                 pending.append(pr)
             still = []
             for pr in pending:
@@ -294,6 +313,9 @@ class Director:
                     still.append(pr)
                     continue
                 aid = st.add_approval(t, pr["id"], actor_name, decision[0], decision[1])
+                if decision[0] == "approved" and pr.get("message"):
+                    # The drafted text goes out only now, after the logged approval (G3 checks this).
+                    st.add_message(t, pr["pid"], "out", pr["lang"], "notice", message_text(pr))
                 if decision[0] == "approved" and pr["action"] == "reslot":
                     before = world.order(t)
                     from_pos = before.index(pr["pid"]) if pr["pid"] in before else None

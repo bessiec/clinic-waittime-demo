@@ -170,6 +170,31 @@ def main(cfg):
        and urgent[0] == "urgent" and fake.calls == len(bad) + 1,
        "; ".join(reasons[:len(bad)]))
 
+    # exception agent: drafts only. Bad drafts (a time in the message, a medical word, the wrong
+    # language) fall back to the fixed text; a good one is used. And G3 fails a day where a text
+    # about someone's place in line goes out with no approval behind it.
+    from clinic.agents.exception import ExceptionAgent
+
+    class FakeDraft:
+        def __init__(self, outs):
+            self.outs = list(outs)
+        def call(self, t, actor, role, prompt_file, prompt, schema):
+            return self.outs.pop(0)
+    pr = {"action": "reslot", "pid": "ana"}
+    drafts = [{"reason": "Late.", "message": "Le atenderemos a las 3:15."},
+              {"reason": "Late.", "message": "Por su dolor, le daremos el próximo espacio libre."},
+              {"reason": "Late.", "message": "You will be seen at the next opening."},
+              {"reason": "Checked in late; next opening is free.", "message": "Llegó tarde a su cita. Le vamos a dar el próximo espacio libre."}]
+    ex = ExceptionAgent(cfg, FakeDraft(drafts))
+    got = [ex.draft(open_t + 40, pr, "es", open_t + 20, open_t + 35, bl) for _ in drafts]
+    from evals.gates import g3_no_unapproved_queue_change
+    g3_before = g3_no_unapproved_queue_change(mem, cfg).passed
+    mem.add_message(open_t + 60, "w01", "out", "en", "notice", "You are back on the schedule.")
+    g3_after = g3_no_unapproved_queue_change(mem, cfg)
+    ok("exception agent drafts only: bad drafts fall back to fixed text; G3 catches a place-moving text with no approval",
+       all(g[0] is None for g in got[:3]) and got[3][1] == drafts[3]["message"] and g3_before and g3_after.passed is False,
+       "; ".join(g[2] for g in got[:3]) + f" | G3: {g3_after.evidence[:1]}")
+
     # scorecard equals the suite grader on the same run
     ui = {r["id"]: (r["passed"], r["score"]) for r in s["scorecard"]}
     ev = {r.id: (r.passed, r.score) for r in grade(str(LIVE / f"{sc}_s{seed}.sqlite"), sc, cfg, seed,

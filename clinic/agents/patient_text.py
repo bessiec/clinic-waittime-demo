@@ -24,17 +24,18 @@ SCHEMA = {"type": "object", "properties": {
     "required": ["reply", "reason"], "additionalProperties": False}
 
 _EN = {"the", "is", "are", "you", "your", "we", "about", "wait", "now", "right", "please", "call", "minutes",
-       "for", "to", "and", "can", "it", "in", "of", "a", "an", "be", "will", "thanks", "sorry", "hi", "hello"}
+       "for", "to", "and", "can", "it", "in", "of", "an", "be", "will", "thanks", "sorry", "hi", "hello"}
 _ES = {"el", "la", "los", "las", "es", "son", "usted", "su", "de", "que", "y", "ahora", "espera", "por",
        "favor", "llame", "unos", "minutos", "para", "con", "en", "un", "una", "hola", "gracias", "lo", "se",
-       "no", "podemos", "hay", "está", "esta", "más", "menos"}
+       "no", "podemos", "hay", "está", "esta", "más", "menos", "le", "vamos", "cita", "próximo", "llegó",
+       "atender", "recepción", "clínica", "puede", "del", "al"}
 _WORD = re.compile(r"[a-záéíóúñü]+", re.IGNORECASE)
 
 # Spelled-out numbers would get around the range check ("about forty minutes").
 _NUMBER_WORDS = re.compile(
     r"\b(two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|twenty|thirty|forty|fifty|sixty|"
-    r"ninety|hundred|half|hour|hours|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|quince|"
-    r"veinte|treinta|cuarenta|cincuenta|sesenta|noventa|cien|media|hora|horas)\b", re.IGNORECASE)
+    r"ninety|hundred|half|hours|an hour|one hour|dos|tres|cuatro|cinco|seis|siete|ocho|nueve|diez|once|doce|"
+    r"quince|veinte|treinta|cuarenta|cincuenta|sesenta|noventa|cien|media|horas|una hora)\b", re.IGNORECASE)
 
 # Place in line is only ever changed through a logged approval, so a text may not claim one.
 _PLACE = re.compile(

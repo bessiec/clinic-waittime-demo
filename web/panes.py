@@ -82,6 +82,15 @@ def phone(store, t, pid, lang):
 
 
 # --- staff console ----------------------------------------------------------
+def _draft(detail):
+    """The patient text a proposal will send if approved (saved runs before step 3 have none)."""
+    try:
+        d = json.loads(detail)
+    except (TypeError, ValueError):
+        return {"message": None, "draft_rejected": None}
+    return {"message": d.get("message"), "draft_rejected": d.get("agent_draft_rejected")}
+
+
 def staff(store, t, cfg):
     if t is None:
         return None
@@ -113,7 +122,7 @@ def staff(store, t, cfg):
     for p in store.rows("SELECT * FROM proposals WHERE t<=? ORDER BY id", (t,)):
         a = store.one("SELECT * FROM approvals WHERE proposal_id=? AND t<=?", (p["id"], t))
         item = {"id": p["id"], "t": p["t"], "time": fmt_12h(p["t"]), "pid": p["pid"], "name": nm.get(p["pid"], p["pid"]),
-                "action": p["action"], "reason": p["reason"], "source": p["source"]}
+                "action": p["action"], "reason": p["reason"], "source": p["source"], **_draft(p["detail"])}
         if a is None:
             inbox.append(item)
         else:

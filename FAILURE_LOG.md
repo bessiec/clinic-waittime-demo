@@ -292,3 +292,16 @@ first Spanish reply "doesn't answer": it gave the walk-in range without knowing 
 Cause: neither the agent nor the judge was told the patient's visit type. Fix: both are now told walk-in or
 appointment time, from the appointment book the clinic already has. The judge then passed the reply. A scheduled
 patient (Grace) gets the scheduled-visit line.
+
+## 2026-11-30 — Milestone 5, step 3: the exception agent
+
+**2026-11-30 · self-test · Spanish read as "not clearly Spanish".** The new exception-agent self-test rejected a
+good Spanish draft ("Llegó tarde a su cita. Le vamos a dar el próximo espacio libre."). Cause: the product's
+language check counted "a" as an English word, though it is just as common in Spanish, so the score tied. Fix:
+"a" removed from the English list and a few common Spanish words added. Safe either way (a rejected draft
+falls back to the fixed text), but it would have thrown away good Spanish replies.
+
+**2026-11-30 · live check · "la hora de su cita" blocked as a time.** One live Spanish draft fell back to the
+fixed text because the number-word check blocks "hora". Cause: the list blocked the bare word ("hour") to stop
+"una hora", which also blocked "the time of your appointment". Fix: block only phrases that give a duration
+("una hora", "an hour", "horas", "hours").
