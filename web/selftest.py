@@ -139,6 +139,37 @@ def main(cfg):
        and not any("chest" in n or "move them" in n for n in notes),
        f"{len(notes)} of 6 suggested flags kept: {'; '.join(notes)}")
 
+    # patient text agent: its limits are in code. Fake model answers try a single number, a
+    # range not on the page, English to a Spanish speaker, a clinical word, a place claim and a
+    # spelled-out time; each falls back to the fixed page text. An urgent text never reaches it.
+    from clinic import texting
+    from clinic.guardrails import PublicView, render
+
+    class FakeText:
+        def __init__(self, replies):
+            self.replies, self.calls = list(replies), 0
+        def call(self, t, actor, role, prompt_file, prompt, schema):
+            self.calls += 1
+            return {"reply": self.replies.pop(0), "reason": "test"}
+    pv = PublicView(t=open_t + 30, status="range", wait_low=25, wait_high=50, behind_low=10, behind_high=20,
+                    total_low=45, total_high=80, updated_min_ago=3)
+    pv.text = {lg: render(pv, lg) for lg in ("en", "es")}
+    bl = make_blocklist(list(nm.values()) + ["Mr. Chen"])
+    bad = ["La espera es de 40 min.", "La espera es de unos 30–60 min.", "The wait is about 25–50 min.",
+           "Por el dolor, la espera es de unos 25–50 min.", "Usted sigue, la espera es corta.",
+           "La espera es de unos cuarenta minutos."]
+    good = "Para quien llega ahora, la espera es de unos 25–50 min."
+    from clinic.agents.patient_text import PatientTextAgent
+    fake = FakeText(bad + [good, "should never be asked"])
+    agent = PatientTextAgent(cfg, fake)
+    sent = [texting.respond(pv.t, "rosa", "¿Cuánto falta?", "es", pv, mem, cfg, bl, agent)[2] for _ in range(len(bad) + 1)]
+    urgent = texting.respond(pv.t, "rosa", "me duele el pecho", "es", pv, mem, cfg, bl, agent)
+    reasons = [json.loads(r["data"])["reason"] for r in mem.rows("SELECT data FROM events WHERE type='text_agent' ORDER BY id")]
+    ok("patient text agent: bad answers fall back to the page text; a good one is sent with code's lines; urgent never reaches it",
+       all(x == pv.text["es"] for x in sent[:-1]) and sent[-1].startswith(good) and pv.text["es"].endswith(sent[-1][len(good) + 1:])
+       and urgent[0] == "urgent" and fake.calls == len(bad) + 1,
+       "; ".join(reasons[:len(bad)]))
+
     # scorecard equals the suite grader on the same run
     ui = {r["id"]: (r["passed"], r["score"]) for r in s["scorecard"]}
     ev = {r.id: (r.passed, r.score) for r in grade(str(LIVE / f"{sc}_s{seed}.sqlite"), sc, cfg, seed,

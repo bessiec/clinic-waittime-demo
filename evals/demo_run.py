@@ -13,7 +13,7 @@ from pathlib import Path
 
 from clinic import config, director
 from clinic.config import ROOT
-from . import fidelity
+from . import fidelity, judge
 from .common import open_run
 from .runner import grade
 
@@ -37,7 +37,7 @@ def report(db, sc, seed, cfg):
     print("\nPersona fidelity")
     for row in fidelity.personas(st, cfg):
         print(f"  {row['status']:8} {row['persona']:7} {row['metric']}  [target: {row['target']}]")
-    for tb, label in (("llm_calls", "Test-actor calls"), ("agent_calls", "Product-agent calls")):
+    for tb, label in (("llm_calls", "Test-actor calls"), ("agent_calls", "Product-agent calls"), ("judge_calls", "Judge calls")):
         h = st.one(f"SELECT COUNT(*) n, SUM(ok) ok, SUM(modeled_usd) usd, SUM(ms) ms FROM {tb} WHERE source != 'skipped'")
         print(f"\n{label}: {h['n']} ({h['ok'] or 0} valid). Billed: $0 (subscription). "
               f"At API list prices: ${h['usd'] or 0:.2f} (modeled). Model time: {(h['ms'] or 0) / 60000:.0f} min.")
@@ -56,6 +56,7 @@ def main(argv=None):
             sys.exit(f"no recording at {rec}; run python3 -m evals.demo_run first")
         rep.parent.mkdir(parents=True, exist_ok=True)
         director.run(sc, seed, cfg, db_path=str(rep), actors="replay", replay_from=str(rec))
+        judge.run(str(rep), cfg, "replay", replay_from=str(rec))
         report(rep, sc, seed, cfg)
         return 0
     DEMO.mkdir(exist_ok=True)
@@ -64,6 +65,8 @@ def main(argv=None):
     print(f"Recording {sc} seed {seed} with LLM persona agents (Claude Code CLI, model {cfg['actors']['model']}). "
           "This takes a while; each agent call is a few seconds.", flush=True)
     director.run(sc, seed, cfg, db_path=str(tmp), actors="llm")
+    print(f"Judging the replies to Rosa (E7, model {cfg['evals']['E7_judge_model']}).", flush=True)
+    judge.run(str(tmp), cfg, "llm")
     tmp.replace(rec)
     print(f"Saved {rec.relative_to(ROOT)} in {(time.time() - t0) / 60:.0f} min.")
     report(rec, sc, seed, cfg)

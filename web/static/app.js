@@ -47,6 +47,7 @@ const GOALS = { E1: { t: "The range covers the real wait", dir: "up", goal: 0.8,
   E3: { t: "Rarely tells someone a wait that turns out too short", dir: "down", goal: 0.05, unit: "pct" },
   E4: { t: "Stops showing a time when it should, and only then", dir: "up", goal: 0.9, unit: "pct" },
   E5: { t: "Beats the front desk’s own guess", dir: "up", goal: 0.7, unit: "pct" },
+  E7: { t: "Rosa gets replies in plain Spanish", dir: "exact" },
   E9: { t: "A late patient’s wait counts from their appointment time", dir: "exact" },
   E10: { t: "Results numbers match the logs exactly", dir: "exact" },
   F1: { t: "Test actors keep the habits their persona describes", dir: "exact" },
@@ -73,6 +74,9 @@ const EVAL_INFO = {
         bar: "Right at least 90% of the time, both ways: stopping when it should, and showing a time when it should." },
   E5: { test: "Luis and Pat on the front desk, who answer “how long?” with their own guesses.", rec: "Each guess, the product’s range at that minute, and the real wait.",
         how: "Plain code checks which was closer to the real wait: the middle of the product’s range, or the desk’s guess.", bar: "The product closer for at least 70% of walk-ins." },
+  E7: { test: "Rosa writes only in Spanish and asks how long. Every kind of day, plus the recorded AI demo.", rec: "Each text she sent, the page at that minute, and the reply she got.",
+        how: "Plain code checks each reply is in Spanish and reads at a 6th-grade level or below (Crawford formula; the fixed emergency line is left out because nothing may rewrite it). On AI days a separate judge model (Opus) also checks that the reply answers her and says nothing the page didn’t.",
+        bar: "Every reply, every day. Days when Rosa is seen before she texts count as passing and are listed." },
   E9: { test: "Mr. Chen arrives well before his appointment.", rec: "His check-in, appointment and roomed times.", how: "Plain code checks his wait is counted from his appointment time, not from when he arrived.", bar: "Exact, every day." },
   E10: { test: "Every kind of day.", rec: "The raw records of everything that happened.", how: "Plain code recounts every number on the Results screen from those records.", bar: "Every figure matches exactly." },
   F1: { test: "Every kind of day, and the recorded AI demo.", rec: "Every front-desk entry and patient action.",
@@ -276,7 +280,7 @@ function renderPhone(p) {
     ? `<span class="imhere-btn done" aria-disabled="true">✓ ${esc(T.btn)}</span><span class="small">${esc(T.done)} ${esc(p.tap.time)}.</span>`
     : `<span class="imhere-btn" aria-disabled="true">${esc(T.btn)}</span><span class="small muted">${esc(T.hint)}</span>`;
   $("thread").innerHTML = p.thread.length ? p.thread.map((m) =>
-    `<div class="bubble ${m.dir}"><span class="when">${esc(m.time)}</span>${esc(m.text)}</div>`).join("") : `<p class="muted small">${L.none}</p>`;
+    `<div class="bubble ${m.dir}"><span class="when">${esc(m.time)}</span>${esc(m.text)}${m.by ? `<span class="by">${esc(m.by)}</span>` : ""}</div>`).join("") : `<p class="muted small">${L.none}</p>`;
 }
 
 // ---------------------------------------------------------------- front desk tablet
@@ -471,11 +475,11 @@ const NODES = {
   urgent: { lane: "product", kind: "rule", name: "Urgent-word check", sub: "fixed emergency reply",
     job: "Looks for urgent symptoms in every text. If found, it sends a reply written and approved in advance. No AI can write or change it.",
     autonomy: "Not applicable: fixed text", built: "Plain code", evals: "Fixed reply within one message, no wait time", today: "Built." },
-  textagent: { lane: "product", kind: "ai", soon: true, name: "Patient text agent", sub: "answers “how long?”",
+  textagent: { lane: "product", kind: "ai", name: "Patient text agent", sub: "answers “how long?”",
     job: "Answers patients’ texts from the current estimate, in their language, in plain words. It can only use numbers the safety rules allow.",
-    autonomy: "Replies on its own, inside the safety rules", built: "AI agent",
-    evals: "Replies in the patient’s language at a simple reading level; no names or medical words",
-    today: "Not built yet. Today replies come from fixed message templates. The AI version arrives in Milestone 5." },
+    autonomy: "Replies on its own, inside the safety rules", built: "AI agent (Sonnet through Claude Code) plus code checks",
+    evals: "Rosa gets replies in plain Spanish (E7); no names or medical words (safety promise)",
+    today: "Built (Milestone 5, step 2), in the recorded demo only. It never sees an urgent text. It writes one answer; code checks the language, that any time is the page’s own range (never one number), no names or medical words, and no claim about anyone’s place in line, then adds “updated X min ago” and the emergency line. If a check fails, the patient gets the fixed page text. On test days the fixed text is always used." },
   page: { lane: "product", kind: "out", name: "Patient page and texts", sub: "what patients see",
     job: "A range like “about 25–50 min”, when it was updated, and how to get emergency help. Or, when the data can’t be trusted: “please call the clinic.”",
     autonomy: "Not applicable", built: "Web page and simulated texts (no real SMS)", evals: "Every view checked against all five safety promises", today: "Built." },
@@ -593,7 +597,7 @@ async function renderPromises() {
       <div class="seg-tabs" role="tablist" aria-label="Which days"><button role="tab" data-gset="tuning" class="${ui.goalSet === "tuning" ? "on" : ""}">Days we tuned on</button><button role="tab" data-gset="hold" class="${ui.goalSet === "hold" ? "on" : ""}">Days held back</button></div></div>
     ${ui.goalSet === "hold" ? `<div class="callout info">${ICON.info}<div>Held-back days are never used to tune the product, so they show how it copes with something new. One of them (understaffed opening) was used for a fix after Milestone 2, so it is no longer a clean test and will be replaced.</div></div>` : ""}
     <div class="goals">${rows.map(goalRow).join("")}</div>
-    <div class="small muted">Not built yet: catching planted bad entries, Spanish replies at a simple reading level, and a logged reason for every AI agent decision. These arrive with the product AI agents.</div></section>`;
+    <div class="small muted">Not built yet: catching planted bad entries, and a logged reason for every AI agent decision. These arrive with the rest of the product AI agents.</div></section>`;
   const tuned = s.checks.filter((c) => c.group === "tuning" && GOALS[c.id] && c.passed !== null);
   const gids = [...new Set(tuned.map((c) => c.id))];
   const missed = gids.filter((g) => tuned.some((c) => c.id === g && c.passed === false));

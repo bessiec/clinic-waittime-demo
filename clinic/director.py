@@ -8,6 +8,7 @@ from pathlib import Path
 
 from . import flags, proposals, texting
 from .agents.caller import make_agent_caller
+from .agents.patient_text import PatientTextAgent
 from .agents.data_quality import DataQualityAgent
 from .actors.frontdesk import PERSONAS as DESK
 from .actors.patients import PERSONAS as PATIENTS
@@ -169,6 +170,7 @@ class Director:
         self.agent_caller = make_agent_caller(self.actors_mode, cfg, self.store, self.replay_from) if self.product else None
         self.dq_agent = DataQualityAgent(cfg, self.agent_caller, self.store, self.book,
                                          {p.pid: p.name for p in patients.values()}) if self.agent_caller else None
+        self.text_agent = PatientTextAgent(cfg, self.agent_caller, self.book) if self.agent_caller else None
         self.tap_rng = random.Random(f"{self.seed}:tap")   # own stream: other draws keep their days
         self.agent_by_pid = {a.p.pid: a for a in self.actors if isinstance(a, LLMPatient)}
         self.store.add_run(self.run_id, self.scenario, self.seed, self.desk.name, self.open_t, self.close_t)
@@ -264,7 +266,7 @@ class Director:
                     if not self.product:
                         continue          # no texting service without the product
                     st.add_message(t, p.pid, "in", p.lang, "patient", act[1])
-                    kind, lang, reply = texting.respond(t, p.pid, act[1], p.lang, view, st, cfg, self.blocklist)
+                    kind, lang, reply = texting.respond(t, p.pid, act[1], p.lang, view, st, cfg, self.blocklist, self.text_agent)
                     note = actor.on_reply(t, kind, reply, lang)
                     if note:
                         st.add_note(t, p.pid, note)

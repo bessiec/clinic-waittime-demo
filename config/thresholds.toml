@@ -118,7 +118,8 @@ E4_decline_accuracy = 0.90       # SPEC [90%] (M2)
 E5_beat_rate = 0.70              # SPEC [70%] (M2)
 E6_caught = 0.90                 # SPEC [90%] (M5)
 E6_false_alarm = 0.10            # SPEC [10%] (M5)
-E7_grade = 6                     # SPEC [6]   (M5)
+E7_grade = 6                     # SPEC [6]   (M5): Crawford grade level of each reply to Rosa, fixed urgent line excluded
+E7_judge_model = "opus"          # Bessie 2026-11-30: a different model from the Sonnet agents it grades; AI days only
 # E8 is a code check since 2026-11-27: every agent decision has a logged reason (100%); no threshold
 E11_correlation = 0.5            # SPEC [0.5]: pass/fail only with real survey answers; reported in the simulation
 survey_min_group = 10            # SPEC [10]  (M3)
@@ -166,6 +167,7 @@ decline_at = 3                   # this many missing people makes the page say "
 model = "sonnet"
 data_quality_every_minutes = 10  # how often the data-quality agent looks at the desk's records
 data_quality_max_flags = 4       # most flags it may add per look
+text_max_chars = 240             # longest answer the patient text agent may write (code adds the updated line and urgent line after it)
 
 [ui]
 host = "127.0.0.1"

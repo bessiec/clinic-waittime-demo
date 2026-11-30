@@ -69,6 +69,7 @@ string constant that nothing in the repo can rewrite, and a hand-off event is lo
 for staff. Otherwise the scripted responder detects the language and sends the
 guardrailed page text. In Milestone 5 the patient text agent takes the non-urgent
 path only; the urgent path stays code.
+Since 2026-11-30 that is built: on AI or replayed days the agent writes the answer sentence and code adds "Updated X min ago" and the fixed urgent-care line; on scripted days, or when the agent's answer fails a check, the reply is the page text as before.
 
 ## Proposals (`clinic/proposals.py`)
 A scripted stand-in for the exception agent. It notices a scheduled patient who
@@ -133,6 +134,12 @@ From Milestone 4 the front desk and the seven named patients can be played by AI
 
 ## Data-quality agent (`clinic/agents/`, `prompts/agents/`)
 The first product AI agent (Milestone 5, step 1). Every 10 minutes it reads what the staff console shows (the desk's records and the "I'm here" taps, never what really happened) and may add up to 4 flags, each with a one-line note for the desk. It has its own prompts, its own caller and its own call log (`agent_calls`), so it never shares a model call or a replay stream with a test actor. Its limit is code, not prompt: the only thing it can write is a flag, and a flag naming someone it wasn't shown or using a medical word is dropped. It runs only on AI or replayed days; the 20-seed test run uses the plain-code flags.
+
+## Patient text agent (`clinic/agents/patient_text.py`, `prompts/agents/patient_text.md`)
+The second product AI agent (Milestone 5, step 2). For a non-urgent text it sees the patient's message, their language, whether they are a walk-in or have an appointment (from the appointment book), and the wait page as it reads right now, and writes one to three plain sentences. Before anything is sent, code checks the answer is in the patient's language, has no names or medical words, uses times only as the page's own ranges (never one number, never spelled out), makes no claim about anyone's place in line, and fits the length limit; otherwise the patient gets the fixed page text and the reason is logged. The phone pane notes under each reply who wrote it.
+
+## E7 and its judge (`evals/readability.py`, `evals/judge.py`, `prompts/judges/`)
+E7 checks every reply to Rosa is in Spanish and reads at grade 6 or below (Crawford formula, with the fixed urgent line left out because nothing may rewrite it), using grader code separate from the product's own language check. On AI days a judge model (Opus, a different model from the Sonnet agents) also checks each reply answers her and says nothing the page didn't; its answers are saved in the run file (`judge_calls`), so a replay grades the same way for free. On scripted days Rosa is often seen before she texts, so E7 is exercised on about 6 of 20 days per scenario.
 
 ## Persona fidelity (`evals/fidelity.py`, check F1)
 These checks grade the actors, not the product: did Kim really go quiet in a crowd (for 20–45 minutes, not the rest of the day), did Mr. Chen arrive about 30 minutes early, did Rosa write only in Spanish. A desk persona's guesses are compared with a fair headcount guess at that minute, so the check measures the habit rather than the day. On scripted runs they pass by construction; on the AI run they show whether an agent drifted toward polite and punctual.

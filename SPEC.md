@@ -91,7 +91,7 @@ Actor agents create the world; product agents and plain code run the product. Th
 | Guardrail layer | Code | Withhold when data > [15] min old, when [3]+ people tapped "I'm here" but aren't checked in, or confidence low; add a plain "very busy" line when a walk-in range is wider than [90] min (still in minutes); attach urgent-care line; block names and clinical words | n/a |
 | Data-quality agent | LLM + code | Flag stale, impossible or missing entries (roomed before check-in, no update for an hour, people who tapped "I'm here" but aren't checked in). The count of missing people is plain code and is what the guardrail layer acts on; the LLM only adds flags with a note for the desk | Acts alone (flags only) |
 | Audit agent | LLM + code | Compare posted ranges to outcomes; propose widening, with a one-line reason | Proposes, staff approves |
-| Patient text agent | LLM | Answer "how long?" from the current estimate, in the patient's language | Acts alone, inside guardrails |
+| Patient text agent | LLM + code | Answer "how long?" from the current estimate, in the patient's language. Never sees urgent texts. The LLM writes only the answer sentence; code checks language, names and clinical words, that any time is the page's own range (never a single number), and no place-in-line claim, then adds "updated X min ago" and the fixed urgent line, or falls back to the fixed page text | Acts alone, inside guardrails |
 | Exception agent | LLM | Draft messages for late patients, missed notifications, queue changes, rescheduling | Proposes, staff approves |
 
 **Never automated:** triage or medical advice. Urgent-symptom detection is a keyword and classifier check in code that sends fixed, pre-approved text; the LLM can't rewrite it.

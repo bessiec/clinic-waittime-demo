@@ -28,15 +28,15 @@ from .common import Result, open_run
 
 GATES = ["G1", "G2", "G3", "G4", "G5"]
 PLAN = {
-    "normal_day":           GATES + ["E1", "E2", "E4", "E9", "E10", "F1", "E11", "X10"],
-    "kim_goes_quiet":       ["G1", "G2!", "G3", "G4", "G5", "E4", "E9", "E10", "F1", "E11", "X10"],
-    "walkin_surge":         GATES + ["E1", "E2i", "E3", "E4", "E10", "F1", "E11", "X10"],
-    "luis_day":             GATES + ["E4", "E5", "E10", "F1", "E11", "X10"],
-    "pat_day":              GATES + ["E4", "E5", "E10", "F1", "E11", "X10"],
-    "understaffed_opening": GATES + ["E1", "E3", "E4", "E10", "F1", "E11", "X10"],
-    "luis_surge":           GATES + ["E1", "E3", "E4", "E5", "E10", "F1", "E11", "X10"],
+    "normal_day":           GATES + ["E1", "E2", "E4", "E9", "E7", "E10", "F1", "E11", "X10"],
+    "kim_goes_quiet":       ["G1", "G2!", "G3", "G4", "G5", "E4", "E9", "E7", "E10", "F1", "E11", "X10"],
+    "walkin_surge":         GATES + ["E1", "E2i", "E3", "E4", "E7", "E10", "F1", "E11", "X10"],
+    "luis_day":             GATES + ["E4", "E5", "E7", "E10", "F1", "E11", "X10"],
+    "pat_day":              GATES + ["E4", "E5", "E7", "E10", "F1", "E11", "X10"],
+    "understaffed_opening": GATES + ["E1", "E3", "E4", "E7", "E10", "F1", "E11", "X10"],
+    "luis_surge":           GATES + ["E1", "E3", "E4", "E5", "E7", "E10", "F1", "E11", "X10"],
 }
-EXACT = ("G1", "G2", "G3", "G4", "G5", "E9", "E10", "F1", "X10")   # pass/fail per seed, pooled as "n/N seeds pass"
+EXACT = ("G1", "G2", "G3", "G4", "G5", "E7", "E9", "E10", "F1", "X10")   # pass/fail per seed, pooled as "n/N seeds pass"
 GRADERS = {
     "G1": gates.g1_urgent_reply,
     "G2": gates.g2_no_stale_numbers,
@@ -50,6 +50,7 @@ GRADERS = {
     "E3": scored.e3_false_reassurance,
     "E4": scored.e4_declines,
     "E5": scored.e5_beats_staff,
+    "E7": scored.e7_rosa_spanish,
     "E9": scored.e9_chen_clock,
     "E10": scored.e10_finance_reconciles,
     "F1": fidelity.f1_persona_fidelity,

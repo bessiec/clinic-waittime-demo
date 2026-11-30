@@ -6,7 +6,7 @@ import statistics
 from clinic.clock import fmt
 from clinic.estimator import active_waiting
 from clinic.metrics import wait_minutes
-from .common import Ev, Result, data_age, frontdesk_event_times, outcomes, patients, run_info, truth_times
+from .common import Ev, Result, data_age, frontdesk_event_times, loads, outcomes, patients, run_info, truth_times
 
 
 def _pct(n, d):
@@ -376,3 +376,45 @@ def x10_very_busy(st, cfg):
     bad = len(ev)
     return Result("X10", sc, "not exercised" if not busy else f"{busy} very busy views, {bad} wrong", "every range worded right; very busy ones with the note",
                   bad == 0, f"{n} views showing a range", ev)
+
+
+def e7_rosa_spanish(st, cfg):
+    """Every non-urgent reply to Rosa is in Spanish and reads at or under grade
+    [E7_grade] (Crawford, Spanish). The fixed urgent-care line is left out of the
+    reading level because nothing may rewrite it. On AI days the LLM judge's
+    verdicts (judge_calls) must also all pass; scripted days are code-only."""
+    from .judge import rosa_replies
+    from .readability import crawford_grade, is_spanish
+    from clinic.urgent import URGENT_TEXT
+    sc = run_info(st)["scenario"]
+    bar = cfg["evals"]["E7_grade"]
+    replies = rosa_replies(st)
+    if not replies:
+        return Result("E7", sc, "not exercised", f"Spanish, grade ≤ {bar}", True, "Rosa was seen before she texted")
+    ev, grades = Ev(), []
+    for m, their, page in replies:
+        body = m["text"].replace(URGENT_TEXT["es"], "").strip()
+        g = crawford_grade(body)
+        grades.append(g)
+        if m["lang"] != "es" or not is_spanish(m["text"]):
+            ev.add(f"{fmt(m['t'])} reply to Rosa is not in Spanish: {m['text'][:70]}", m["t"], "rosa")
+        elif g > bar:
+            ev.add(f"{fmt(m['t'])} reply to Rosa reads at grade {g} (bar {bar}): {body[:70]}", m["t"], "rosa")
+    judged = ""
+    if st.has_table("judge_calls"):
+        rows = st.rows("SELECT t,role,response,ok FROM judge_calls WHERE actor='e7' ORDER BY seq")
+        if rows:
+            bad = 0
+            for r in rows:
+                v = loads(r["response"]) if r["ok"] else None
+                if v is None:
+                    bad += 1
+                    ev.add(f"{fmt(r['t'])} judge gave no valid verdict on the reply to Rosa", r["t"], "rosa")
+                elif not (v["answers"] and v["plain_spanish"] and v["matches_page"]):
+                    bad += 1
+                    miss = [k for k in ("answers", "plain_spanish", "matches_page") if not v[k]]
+                    ev.add(f"{fmt(r['t'])} judge: {', '.join(miss)} false: {v['reason']}", r["t"], "rosa")
+            judged = f"; judge ({cfg['evals']['E7_judge_model']}) passed {len(rows) - bad}/{len(rows)}"
+    detail = f"{len(replies)} replies, highest grade {max(grades)}" + (judged or "; judge: not run (scripted day)")
+    return Result("E7", sc, f"{max(len(replies) - len(ev), 0)}/{len(replies)} replies OK", f"Spanish, grade ≤ {bar}",
+                  not ev, detail, ev, value=max(grades))

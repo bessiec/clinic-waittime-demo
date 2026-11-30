@@ -35,6 +35,9 @@ CREATE TABLE llm_calls(seq INTEGER PRIMARY KEY, t INTEGER, actor TEXT, role TEXT
 CREATE TABLE agent_calls(seq INTEGER PRIMARY KEY, t INTEGER, actor TEXT, role TEXT, prompt_file TEXT,
                          prompt_sha TEXT, prompt TEXT, response TEXT, ok INTEGER, error TEXT, model TEXT,
                          ms INTEGER, input_tokens INTEGER, output_tokens INTEGER, modeled_usd REAL, source TEXT);
+CREATE TABLE judge_calls(seq INTEGER PRIMARY KEY, t INTEGER, actor TEXT, role TEXT, prompt_file TEXT,
+                         prompt_sha TEXT, prompt TEXT, response TEXT, ok INTEGER, error TEXT, model TEXT,
+                         ms INTEGER, input_tokens INTEGER, output_tokens INTEGER, modeled_usd REAL, source TEXT);
 CREATE TABLE taps(id INTEGER PRIMARY KEY, t INTEGER, pid TEXT);
 CREATE TABLE agent_flags(id INTEGER PRIMARY KEY, t INTEGER, agent TEXT, kind TEXT, pid TEXT, note TEXT);
 """
@@ -136,7 +139,7 @@ class Store:
         """One model call: a test actor's (llm_calls, Milestone 4) or a product agent's
         (agent_calls, Milestone 5). Separate tables, so the two never share a replay
         stream. The full prompt and reply are kept for exact replay and inspection."""
-        if table not in ("llm_calls", "agent_calls"):
+        if table not in ("llm_calls", "agent_calls", "judge_calls"):
             raise ValueError(table)
         cols = ("seq", "t", "actor", "role", "prompt_file", "prompt_sha", "prompt", "response", "ok", "error",
                 "model", "ms", "input_tokens", "output_tokens", "modeled_usd", "source")

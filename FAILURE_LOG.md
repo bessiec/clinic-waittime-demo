@@ -277,3 +277,18 @@ so walkaways doubled (121 → 239); Kim never records that they left, so her lis
 which taps can't reveal. Fix: settings re-tuned with real runs on all 20 days (grace 2 min, stop at 3 missing):
 79% / 87%. Still under the 90% bar. Counting tapped people as waiting instead measured 82% / 100% with 66
 walkaways; Bessie chose to keep "please call" (SPEC), so E4 stays failing on Kim days and is reported as such.
+
+## 2026-11-30 — Milestone 5, step 2: the patient text agent and E7
+
+**2026-11-30 · E7 · "not exercised" counted as a failure.** The first suite run showed E7 at 6/20 days on every
+scenario. On the other 14 days Rosa was roomed within 5 minutes of arriving (a provider was free at 1:40 PM),
+before her first text, so there was nothing to grade. Cause: the new grader marked those days as neither pass
+nor fail, and the pooled "n/N days pass" count treats that as a miss. Fix: a day with no text from Rosa passes
+and is listed as "not exercised", as X10 does. E7 then passes 20/20 on every scenario, and it is exercised on
+about 6 days per scenario.
+
+**2026-11-30 · E7 judge · reply assumed Rosa was a walk-in.** In the live check, the Opus judge marked the agent's
+first Spanish reply "doesn't answer": it gave the walk-in range without knowing whether Rosa had an appointment.
+Cause: neither the agent nor the judge was told the patient's visit type. Fix: both are now told walk-in or
+appointment time, from the appointment book the clinic already has. The judge then passed the reply. A scheduled
+patient (Grace) gets the scheduled-visit line.

@@ -59,9 +59,20 @@ def phone(store, t, pid, lang):
         page = {"t": v["t"], "status": v["status"], "text": text, **split_view_text(text, lang)}
     thread = []
     if pid:
+        # Who wrote each reply: the fixed emergency text, the patient text agent, or the fixed page text
+        # (with the reason when the agent's answer failed a check). Shown under the bubble, not to the patient.
+        agent = {}
+        for e in store.rows("SELECT t,data FROM events WHERE type='text_agent' AND pid=? ORDER BY id", (pid,)):
+            agent[e["t"]] = json.loads(e["data"])
         for m in store.rows("SELECT t,direction,lang,kind,text FROM messages WHERE pid=? AND t<=? ORDER BY id", (pid, t if t is not None else -1)):
+            by = None
+            if m["direction"] == "out":
+                a = agent.get(m["t"])
+                by = ("fixed emergency reply" if m["kind"] == "urgent" else
+                      "patient text agent (AI), checked by code" if a and a["used"] else
+                      f"fixed text: the AI answer failed a check ({a['reason']})" if a else "fixed text")
             thread.append({"t": m["t"], "time": fmt_12h(m["t"]), "dir": m["direction"], "lang": m["lang"],
-                           "kind": m["kind"], "text": m["text"]})
+                           "kind": m["kind"], "text": m["text"], "by": by})
     nm = names(store)
     # The patient's own "I'm here" tap (their own action, like their texts).
     tapped = store.taps(t).get(pid) if (pid and t is not None) else None
