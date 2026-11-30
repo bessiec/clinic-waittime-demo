@@ -148,6 +148,9 @@ The fourth product AI agent (Milestone 5, step 4). Plain code watches the most r
 ## E7 and its judge (`evals/readability.py`, `evals/judge.py`, `prompts/judges/`)
 E7 checks every reply to Rosa is in Spanish and reads at grade 6 or below (Crawford formula, with the fixed urgent line left out because nothing may rewrite it), using grader code separate from the product's own language check. On AI days a judge model (Opus, a different model from the Sonnet agents) also checks each reply answers her and says nothing the page didn't; its answers are saved in the run file (`judge_calls`), so a replay grades the same way for free. On scripted days Rosa is often seen before she texts, so E7 is exercised on about 6 of 20 days per scenario.
 
+## E8: every agent decision has a reason (`evals/scored.py`)
+Plain code checks that every proposal and staff decision has a one-line reason, every data-quality flag has a note, and every call to a product AI agent left exactly one logged decision with a reason, including "nothing to flag", "don't widen" and "draft failed a check". The data-quality agent writes a one-line summary of each look for this.
+
 ## Persona fidelity (`evals/fidelity.py`, check F1)
 These checks grade the actors, not the product: did Kim really go quiet in a crowd (for 20–45 minutes, not the rest of the day), did Mr. Chen arrive about 30 minutes early, did Rosa write only in Spanish. A desk persona's guesses are compared with a fair headcount guess at that minute, so the check measures the habit rather than the day. On scripted runs they pass by construction; on the AI run they show whether an agent drifted toward polite and punctual.
 

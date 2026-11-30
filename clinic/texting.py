@@ -35,7 +35,7 @@ def respond(t, pid, text, patient_lang, view, store, cfg, blocklist, agent=None)
                 updated = (f"Updated {view.updated_min_ago} min ago." if lang == "en"
                            else f"Actualizado hace {view.updated_min_ago} min.")
                 reply = f"{answer} {updated} {URGENT_TEXT[lang]}"
-            store.add_event(t, "text_agent", pid, agent.name,
+            store.add_event(t, "agent_decision", pid, agent.name,
                             {"used": answer is not None, "reason": problem or "answer passed the checks"})
         hit = blocked_term(reply, blocklist)
         if hit:

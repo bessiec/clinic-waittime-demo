@@ -62,7 +62,7 @@ def phone(store, t, pid, lang):
         # Who wrote each reply: the fixed emergency text, the patient text agent, or the fixed page text
         # (with the reason when the agent's answer failed a check). Shown under the bubble, not to the patient.
         agent = {}
-        for e in store.rows("SELECT t,data FROM events WHERE type='text_agent' AND pid=? ORDER BY id", (pid,)):
+        for e in store.rows("SELECT t,data FROM events WHERE type='agent_decision' AND actor='patient_text' AND pid=? ORDER BY id", (pid,)):
             agent[e["t"]] = json.loads(e["data"])
         for m in store.rows("SELECT t,direction,lang,kind,text FROM messages WHERE pid=? AND t<=? ORDER BY id", (pid, t if t is not None else -1)):
             by = None

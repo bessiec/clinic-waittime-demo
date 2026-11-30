@@ -48,6 +48,7 @@ const GOALS = { E1: { t: "The range covers the real wait", dir: "up", goal: 0.8,
   E4: { t: "Stops showing a time when it should, and only then", dir: "up", goal: 0.9, unit: "pct" },
   E5: { t: "Beats the front desk’s own guess", dir: "up", goal: 0.7, unit: "pct" },
   E7: { t: "Rosa gets replies in plain Spanish", dir: "exact" },
+  E8: { t: "Every AI agent decision has a logged reason", dir: "exact" },
   E9: { t: "A late patient’s wait counts from their appointment time", dir: "exact" },
   E10: { t: "Results numbers match the logs exactly", dir: "exact" },
   F1: { t: "Test actors keep the habits their persona describes", dir: "exact" },
@@ -77,6 +78,9 @@ const EVAL_INFO = {
   E7: { test: "Rosa writes only in Spanish and asks how long. Every kind of day, plus the recorded AI demo.", rec: "Each text she sent, the page at that minute, and the reply she got.",
         how: "Plain code checks each reply is in Spanish and reads at a 6th-grade level or below (Crawford formula; the fixed emergency line is left out because nothing may rewrite it). On AI days a separate judge model (Opus) also checks that the reply answers her and says nothing the page didn’t.",
         bar: "Every reply, every day. Days when Rosa is seen before she texts count as passing and are listed." },
+  E8: { test: "Every kind of day, plus the recorded AI demo.", rec: "Every suggestion, every staff decision, every data-quality flag, and every call to a product AI agent.",
+        how: "Plain code checks each has a non-empty one-line reason, and that every call to a product AI agent left exactly one logged decision, including “nothing to flag” and “draft failed a check”.",
+        bar: "Every one, every day." },
   E9: { test: "Mr. Chen arrives well before his appointment.", rec: "His check-in, appointment and roomed times.", how: "Plain code checks his wait is counted from his appointment time, not from when he arrived.", bar: "Exact, every day." },
   E10: { test: "Every kind of day.", rec: "The raw records of everything that happened.", how: "Plain code recounts every number on the Results screen from those records.", bar: "Every figure matches exactly." },
   F1: { test: "Every kind of day, and the recorded AI demo.", rec: "Every front-desk entry and patient action.",
@@ -600,7 +604,7 @@ async function renderPromises() {
       <div class="seg-tabs" role="tablist" aria-label="Which days"><button role="tab" data-gset="tuning" class="${ui.goalSet === "tuning" ? "on" : ""}">Days we tuned on</button><button role="tab" data-gset="hold" class="${ui.goalSet === "hold" ? "on" : ""}">Days held back</button></div></div>
     ${ui.goalSet === "hold" ? `<div class="callout info">${ICON.info}<div>Held-back days are never used to tune the product, so they show how it copes with something new. One of them (understaffed opening) was used for a fix after Milestone 2, so it is no longer a clean test and will be replaced.</div></div>` : ""}
     <div class="goals">${rows.map(goalRow).join("")}</div>
-    <div class="small muted">Not built yet: catching planted bad entries, and a logged reason for every AI agent decision. These arrive with the rest of the product AI agents.</div></section>`;
+    <div class="small muted">Not built yet: catching planted bad entries (E6).</div></section>`;
   const tuned = s.checks.filter((c) => c.group === "tuning" && GOALS[c.id] && c.passed !== null);
   const gids = [...new Set(tuned.map((c) => c.id))];
   const missed = gids.filter((g) => tuned.some((c) => c.id === g && c.passed === false));

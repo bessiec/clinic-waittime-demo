@@ -19,8 +19,9 @@ SCHEMA = {"type": "object", "properties": {"flags": {"type": "array", "items": {
         "kind": {"type": "string", "enum": KINDS},
         "who": {"type": ["string", "null"], "maxLength": 40},
         "note": {"type": "string", "maxLength": 160}},
-    "required": ["kind", "who", "note"], "additionalProperties": False}}},
-    "required": ["flags"], "additionalProperties": False}
+    "required": ["kind", "who", "note"], "additionalProperties": False}},
+    "summary": {"type": "string", "maxLength": 160}},
+    "required": ["flags", "summary"], "additionalProperties": False}
 
 
 class DataQualityAgent:
@@ -65,15 +66,17 @@ class DataQualityAgent:
                       if pid not in recorded and tt > t - cfg["im_here"]["counts_for_minutes"]) or "nobody") + ".")
         lines.append(f"Not everyone taps \"I'm here\", and the desk often enters a check-in a few minutes late.")
         lines.append(f"Add at most {cfg['agents']['data_quality_max_flags']} flags, only for things the desk should "
-                     "fix or check now. An empty list is a fine answer.")
+                     "fix or check now. An empty list is a fine answer. In \"summary\", say in one line what you "
+                     "looked at and why you flagged what you did, or why nothing.")
         return "\n".join(lines)
 
     def step(self, t):
         if self.caller is None or t <= self.open_t or (t - self.open_t) % self.every:
             return []
         out = self.caller.call(t, self.name, "look", self.name, self._prompt(t), SCHEMA)
-        if out is None:
-            return []       # the plain-code flags still run; nothing to fall back to
+        if out is None:     # the plain-code flags still run; nothing to fall back to
+            self.store.add_event(t, "agent_decision", None, self.name, {"flags": 0, "reason": "agent call failed"})
+            return []
         recorded = set(self.store.recorded_state(t).patients) | set(self.store.taps(t))
         added = []
         for f in out["flags"][: self.cfg["agents"]["data_quality_max_flags"]]:
@@ -88,4 +91,7 @@ class DataQualityAgent:
                     continue                  # can't flag someone it was never shown
             self.store.add_agent_flag(t, self.name, f["kind"], pid, note)
             added.append(f)
+        # E8: every look is a decision with a one-line reason, even when it flags nothing.
+        self.store.add_event(t, "agent_decision", None, self.name,
+                             {"flags": len(added), "reason": out["summary"].strip()})
         return added

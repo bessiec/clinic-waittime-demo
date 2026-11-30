@@ -418,3 +418,45 @@ def e7_rosa_spanish(st, cfg):
     detail = f"{len(replies)} replies, highest grade {max(grades)}" + (judged or "; judge: not run (scripted day)")
     return Result("E7", sc, f"{max(len(replies) - len(ev), 0)}/{len(replies)} replies OK", f"Spanish, grade ≤ {bar}",
                   not ev, detail, ev, value=max(grades))
+
+
+def e8_logged_reasons(st, cfg):
+    """Every agent decision and proposal has a logged one-line reason (SPEC E8, code).
+    Checked: every proposal and every approval has a non-empty one-line reason;
+    every data-quality flag has a note; every product-agent call (agent_calls)
+    left exactly one decision event, and every decision event has a one-line reason."""
+    sc = run_info(st)["scenario"]
+    ev, n = Ev(), 0
+
+    def one_line(x):
+        return bool((x or "").strip()) and "\n" not in x.strip()
+    for p in st.rows("SELECT t,pid,action,reason,source FROM proposals"):
+        n += 1
+        if not one_line(p["reason"]):
+            ev.add(f"{fmt(p['t'])} {p['source']} proposal ({p['action']}) has no one-line reason", p["t"], p["pid"])
+    for a in st.rows("SELECT a.t,a.actor,a.reason,p.pid FROM approvals a JOIN proposals p ON p.id=a.proposal_id"):
+        n += 1
+        if not one_line(a["reason"]):
+            ev.add(f"{fmt(a['t'])} {a['actor']}'s decision has no one-line reason", a["t"], a["pid"])
+    if st.has_table("agent_flags"):
+        for f in st.rows("SELECT t,pid,kind,note FROM agent_flags"):
+            n += 1
+            if not one_line(f["note"]):
+                ev.add(f"{fmt(f['t'])} data-quality flag ({f['kind']}) has no note", f["t"], f["pid"])
+    decisions = st.rows("SELECT t,pid,actor,data FROM events WHERE type='agent_decision'")
+    for d in decisions:
+        n += 1
+        if not one_line(loads(d["data"]).get("reason")):
+            ev.add(f"{fmt(d['t'])} {d['actor']} agent decision has no one-line reason", d["t"], d["pid"])
+    if st.has_table("agent_calls"):
+        calls = {}
+        for c in st.rows("SELECT t,actor FROM agent_calls WHERE source != 'skipped'"):
+            calls[(c["t"], c["actor"])] = calls.get((c["t"], c["actor"]), 0) + 1
+        logged = {}
+        for d in decisions:
+            logged[(d["t"], d["actor"])] = logged.get((d["t"], d["actor"]), 0) + 1
+        for (t, actor), k in sorted(calls.items()):
+            if logged.get((t, actor), 0) != k:
+                ev.add(f"{fmt(t)} {actor} agent: {k} call(s) but {logged.get((t, actor), 0)} logged decision(s)", t)
+    return Result("E8", sc, f"{n - len(ev)}/{n} with a reason", "100%", not ev,
+                  f"{n} proposals, approvals, flags and agent decisions", ev)

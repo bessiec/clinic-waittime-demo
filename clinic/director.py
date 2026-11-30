@@ -303,6 +303,9 @@ class Director:
                 detail = pr["detail"] | {"message": message_text(pr), "lang": lang}
                 if note:
                     detail["agent_draft_rejected"] = note     # the agent's draft failed a check: fixed text used
+                if self.exception_agent is not None:
+                    st.add_event(t, "agent_decision", pr["pid"], "exception",
+                                 {"used": note is None, "reason": note or "draft passed the checks"})
                 pr["id"] = st.add_proposal(t, pr["pid"], pr["action"], json.dumps(detail), pr["reason"], source)
                 pending.append(pr)
             # The audit: code decides when to ask; the agent (AI days) decides whether and how much.
@@ -316,8 +319,9 @@ class Director:
                         if note is None:
                             pr["source"], pr["reason"], pr["detail"] = "audit_agent", reason, {"add_minutes": add}
                             if not propose:
-                                st.add_event(t, "audit_decision", None, "audit", {"propose": False, "reason": reason})
                                 pr = None
+                        st.add_event(t, "agent_decision", None, "audit",
+                                     {"propose": bool(pr), "reason": reason if note is None else note})
                     if pr is not None:
                         detail = pr["detail"] | ({"agent_draft_rejected": note} if note else {})
                         pr["id"] = st.add_proposal(t, None, "widen", json.dumps(detail), pr["reason"], pr["source"])

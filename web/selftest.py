@@ -119,7 +119,7 @@ def main(cfg):
 
     class FakeCaller:
         def call(self, t, actor, role, prompt_file, prompt, schema):
-            return {"flags": [{"kind": "impossible", "who": "Nobody Here", "note": "move them up"},
+            return {"summary": "Checked the lists and taps.", "flags": [{"kind": "impossible", "who": "Nobody Here", "note": "move them up"},
                               {"kind": "other", "who": None, "note": "Tom has chest pain"},
                               {"kind": "missing_checkin", "who": None, "note": "Several people are here but not checked in."},
                               {"kind": "stale", "who": "Tom", "note": "Check on Tom."},
@@ -135,7 +135,9 @@ def main(cfg):
     after = {tb: mem.one(f"SELECT COUNT(*) n FROM {tb}")["n"] for tb in TABLES}
     notes = [r["note"] for r in mem.rows("SELECT note FROM agent_flags")]
     ok("data-quality agent can only add flags; unknown names and clinical words are dropped",
-       before == after and len(notes) == len(added) <= cfg["agents"]["data_quality_max_flags"]
+       {k: v for k, v in before.items() if k != "events"} == {k: v for k, v in after.items() if k != "events"}
+       and after.get("events", 0) - before.get("events", 0) == ("events" in before)   # its one logged decision (E8)
+       and len(notes) == len(added) <= cfg["agents"]["data_quality_max_flags"]
        and not any("chest" in n or "move them" in n for n in notes),
        f"{len(notes)} of 6 suggested flags kept: {'; '.join(notes)}")
 
@@ -164,7 +166,7 @@ def main(cfg):
     agent = PatientTextAgent(cfg, fake)
     sent = [texting.respond(pv.t, "rosa", "¿Cuánto falta?", "es", pv, mem, cfg, bl, agent)[2] for _ in range(len(bad) + 1)]
     urgent = texting.respond(pv.t, "rosa", "me duele el pecho", "es", pv, mem, cfg, bl, agent)
-    reasons = [json.loads(r["data"])["reason"] for r in mem.rows("SELECT data FROM events WHERE type='text_agent' ORDER BY id")]
+    reasons = [json.loads(r["data"])["reason"] for r in mem.rows("SELECT data FROM events WHERE type='agent_decision' AND actor='patient_text' ORDER BY id")]
     ok("patient text agent: bad answers fall back to the page text; a good one is sent with code's lines; urgent never reaches it",
        all(x == pv.text["es"] for x in sent[:-1]) and sent[-1].startswith(good) and pv.text["es"].endswith(sent[-1][len(good) + 1:])
        and urgent[0] == "urgent" and fake.calls == len(bad) + 1,
@@ -218,6 +220,17 @@ def main(cfg):
        a1[:2] == (True, room) and a2[0] is None and a3[0] is False
        and est_pending.wait_high == est0.wait_high and est1.wait_high >= est0.wait_high + 15 and est1.wait_low == est0.wait_low,
        f"asked 20, got {a1[1]}; {a2[3]}; top {est0.wait_high} -> pending {est_pending.wait_high} -> approved {est1.wait_high}")
+
+    # E8 catches an AI agent call that left no logged decision, and a proposal with no reason.
+    from evals.scored import e8_logged_reasons
+    e8_before = e8_logged_reasons(mem, cfg)
+    mem.add_llm_call("agent_calls", {"seq": 9999, "t": open_t + 7, "actor": "audit", "role": "widen", "prompt_file": "audit",
+                                     "prompt_sha": "x", "prompt": "x", "response": "{}", "ok": 1, "error": None,
+                                     "source": "replay", "ms": 0, "model": None, "input_tokens": 0, "output_tokens": 0, "modeled_usd": 0})
+    mem.add_proposal(open_t + 8, None, "widen", "{}", "  ", "audit_stub")
+    e8_after = e8_logged_reasons(mem, cfg)
+    ok("E8 catches an AI agent call with no logged decision and a proposal with no reason",
+       e8_before.passed and e8_after.passed is False and len(e8_after.evidence) >= 2, "; ".join(e8_after.evidence[:2]))
 
     # scorecard equals the suite grader on the same run
     ui = {r["id"]: (r["passed"], r["score"]) for r in s["scorecard"]}
