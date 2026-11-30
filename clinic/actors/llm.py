@@ -39,10 +39,10 @@ class ReplayMismatch(RuntimeError):
     pass
 
 
-def load_prompt(name: str) -> str:
-    """Persona prompt plus the shared rules every actor follows."""
-    rules = (PROMPTS / "_rules.md").read_text()
-    return (PROMPTS / f"{name}.md").read_text().strip() + "\n\n" + rules.strip()
+def load_prompt(name: str, folder: Path = PROMPTS) -> str:
+    """Persona (or product agent) prompt plus the shared rules of its folder."""
+    rules = (folder / "_rules.md").read_text()
+    return (folder / f"{name}.md").read_text().strip() + "\n\n" + rules.strip()
 
 
 def sha(text: str) -> str:
@@ -61,6 +61,8 @@ def find_claude(cfg) -> str:
 
 class _Base:
     source = "base"
+    prompts = PROMPTS          # product agents override these two (clinic/agents/caller.py)
+    table = "llm_calls"
 
     def __init__(self, cfg, store):
         self.cfg = cfg
@@ -69,7 +71,7 @@ class _Base:
         self.max_calls = cfg["actors"]["max_calls_per_run"]
 
     def _log(self, t, actor, role, prompt_file, prompt, out, ok, error, meta):
-        self.store.add_llm_call({
+        self.store.add_llm_call(self.table, {
             "seq": self.seq, "t": t, "actor": actor, "role": role, "prompt_file": prompt_file,
             "prompt_sha": sha(prompt_file + "\n" + prompt), "prompt": prompt,
             "response": json.dumps(out) if out is not None else None, "ok": int(ok), "error": error,
@@ -87,20 +89,22 @@ class _Base:
 
 class ClaudeCodeCaller(_Base):
     source = "claude-code"
+    cwd_name = ".actor_cwd"
 
     def __init__(self, cfg, store):
         super().__init__(cfg, store)
         self.bin = find_claude(cfg)
-        self.cwd = ROOT / "runs" / ".actor_cwd"     # empty folder: no CLAUDE.md, no memory, no project files
+        self.cwd = ROOT / "runs" / self.cwd_name    # empty folder: no CLAUDE.md, no memory, no project files
         self.cwd.mkdir(parents=True, exist_ok=True)
+        self.model = cfg["actors"]["model"]
         self.env = {k: v for k, v in os.environ.items() if k not in _STRIP_ENV}
         self.system = {}
 
     def _call(self, t, actor, role, prompt_file, prompt, schema):
         if self.seq > self.max_calls:
             return None, f"call budget of {self.max_calls} used up", {"source": "skipped"}
-        system = self.system.setdefault(prompt_file, load_prompt(prompt_file))
-        cmd = [self.bin, "-p", prompt, "--model", self.cfg["actors"]["model"],
+        system = self.system.setdefault(prompt_file, load_prompt(prompt_file, self.prompts))
+        cmd = [self.bin, "-p", prompt, "--model", self.model,
                "--system-prompt", system, "--json-schema", json.dumps(schema),
                "--output-format", "json", "--no-session-persistence", "--tools", "",
                "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands"]
@@ -137,10 +141,11 @@ class ReplayCaller(_Base):
         super().__init__(cfg, store)
         con = sqlite3.connect(replay_from)
         con.row_factory = sqlite3.Row
-        self.rows = {r["seq"]: dict(r) for r in con.execute("SELECT * FROM llm_calls ORDER BY seq")}
+        has = con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (self.table,)).fetchone()
+        self.rows = {r["seq"]: dict(r) for r in con.execute(f"SELECT * FROM {self.table} ORDER BY seq")} if has else {}
         con.close()
         if not self.rows:
-            raise ValueError(f"{replay_from} has no recorded agent calls")
+            raise ReplayMismatch(f"{replay_from} has no recorded {self.table}; re-record it")
 
     def _call(self, t, actor, role, prompt_file, prompt, schema):
         r = self.rows.get(self.seq)

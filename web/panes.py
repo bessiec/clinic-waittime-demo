@@ -63,7 +63,10 @@ def phone(store, t, pid, lang):
             thread.append({"t": m["t"], "time": fmt_12h(m["t"]), "dir": m["direction"], "lang": m["lang"],
                            "kind": m["kind"], "text": m["text"]})
     nm = names(store)
+    # The patient's own "I'm here" tap (their own action, like their texts).
+    tapped = store.taps(t).get(pid) if (pid and t is not None) else None
     return {"page": page, "thread": thread, "lang": lang, "pid": pid,
+            "tap": None if tapped is None else {"t": tapped, "time": fmt_12h(tapped)},
             "choices": [{"pid": p, "name": nm[p]} for p in NAMED if p in nm]}
 
 
@@ -115,9 +118,20 @@ def staff(store, t, cfg):
         "page": None if view is None else {"status": view["status"], "reason": view["reason"], "updated_min_ago": view["updated_min_ago"]},
         "flags": [f | {"name": nm.get(f["pid"]) if f["pid"] else None, "time": fmt_12h(f["t"]) if f["t"] is not None else None}
                   for f in flagmod.scan(store, b, t, cfg)],
+        "agent_flags": agent_flags(store, t, cfg, nm),
         "inbox": inbox,
         "decided": decided[-8:][::-1],
     }
+
+
+def agent_flags(store, t, cfg, nm):
+    """Flags the AI data-quality agent added in its last few looks (newest first)."""
+    if not store.has_table("agent_flags"):
+        return []
+    since = t - 3 * cfg["agents"]["data_quality_every_minutes"]
+    return [{"t": r["t"], "time": fmt_12h(r["t"]), "kind": r["kind"], "pid": r["pid"],
+             "name": nm.get(r["pid"]) if r["pid"] else None, "note": r["note"]}
+            for r in store.rows("SELECT * FROM agent_flags WHERE t<=? AND t>? ORDER BY id DESC LIMIT 6", (t, since))]
 
 
 # --- observer ---------------------------------------------------------------

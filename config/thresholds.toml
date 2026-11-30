@@ -150,6 +150,23 @@ staff_minutes_per_approval = 0.5 # reviewing one proposal in the staff console
 no_update_minutes = 60           # SPEC "no update for an hour"
 in_room_minutes = 45             # roomed this long with no checkout recorded
 
+[im_here]
+# Milestone 5 step 1 (Bessie chose option A, 2026-11-29): patients tap "I'm here" on the
+# wait page from their own visit link. The plain-code check counts taps the desk never
+# matched with a check-in; enough of them and the page says "please call". All PROPOSED.
+tap_rate = 0.8                   # share of arriving patients who tap (the rest don't)
+grace_minutes = 2                # an unmatched tap counts as missing only after this long (desk lag)
+counts_for_minutes = 120         # a tap stops counting after this long: people who walk out never say so
+decline_at = 3                   # this many missing people makes the page say "please call"
+
+[agents]
+# Milestone 5 product agents. Separate prompts (prompts/agents/), separate call log
+# (agent_calls), never the same model call as a test actor. They run only when the
+# actors are AI or replayed; the 20-seed suite uses the plain-code checks.
+model = "sonnet"
+data_quality_every_minutes = 10  # how often the data-quality agent looks at the desk's records
+data_quality_max_flags = 4       # most flags it may add per look
+
 [ui]
 host = "127.0.0.1"
 port = 8000

@@ -37,9 +37,10 @@ def report(db, sc, seed, cfg):
     print("\nPersona fidelity")
     for row in fidelity.personas(st, cfg):
         print(f"  {row['status']:8} {row['persona']:7} {row['metric']}  [target: {row['target']}]")
-    h = st.one("SELECT COUNT(*) n, SUM(ok) ok, SUM(modeled_usd) usd, SUM(ms) ms FROM llm_calls WHERE source != 'skipped'")
-    print(f"\nAgent calls: {h['n']} ({h['ok']} valid). Billed: $0 (subscription). "
-          f"At API list prices: ${h['usd'] or 0:.2f} (modeled). Model time: {(h['ms'] or 0) / 60000:.0f} min.")
+    for tb, label in (("llm_calls", "Test-actor calls"), ("agent_calls", "Product-agent calls")):
+        h = st.one(f"SELECT COUNT(*) n, SUM(ok) ok, SUM(modeled_usd) usd, SUM(ms) ms FROM {tb} WHERE source != 'skipped'")
+        print(f"\n{label}: {h['n']} ({h['ok'] or 0} valid). Billed: $0 (subscription). "
+              f"At API list prices: ${h['usd'] or 0:.2f} (modeled). Model time: {(h['ms'] or 0) / 60000:.0f} min.")
 
 
 def main(argv=None):

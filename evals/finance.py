@@ -83,9 +83,10 @@ def counts(st, cfg, baseline=None):
         if g:
             c[f"{g}_n"] += 1
             c[f"{g}_satisfied"] += s["satisfied"]
-    if st.has_table("llm_calls"):
-        # What the persona-agent calls would cost at API list prices. Billed: $0 (subscription).
-        c["model_usd_modeled"] = st.one("SELECT COALESCE(SUM(modeled_usd),0) v FROM llm_calls")["v"]
+    for tb in ("llm_calls", "agent_calls"):
+        if st.has_table(tb):
+            # What test-actor and product-agent calls would cost at API list prices. Billed: $0 (subscription).
+            c["model_usd_modeled"] += st.one(f"SELECT COALESCE(SUM(modeled_usd),0) v FROM {tb}")["v"]
     c["model_usd"] = round(c["model_usd"], 6)
     c["model_usd_modeled"] = round(c["model_usd_modeled"], 6)
     c["sms_usd"] = round(c["sms_usd"], 6)

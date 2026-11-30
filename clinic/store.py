@@ -32,6 +32,11 @@ CREATE TABLE human_actions(id INTEGER PRIMARY KEY, t INTEGER, kind TEXT, data TE
 CREATE TABLE llm_calls(seq INTEGER PRIMARY KEY, t INTEGER, actor TEXT, role TEXT, prompt_file TEXT,
                        prompt_sha TEXT, prompt TEXT, response TEXT, ok INTEGER, error TEXT, model TEXT,
                        ms INTEGER, input_tokens INTEGER, output_tokens INTEGER, modeled_usd REAL, source TEXT);
+CREATE TABLE agent_calls(seq INTEGER PRIMARY KEY, t INTEGER, actor TEXT, role TEXT, prompt_file TEXT,
+                         prompt_sha TEXT, prompt TEXT, response TEXT, ok INTEGER, error TEXT, model TEXT,
+                         ms INTEGER, input_tokens INTEGER, output_tokens INTEGER, modeled_usd REAL, source TEXT);
+CREATE TABLE taps(id INTEGER PRIMARY KEY, t INTEGER, pid TEXT);
+CREATE TABLE agent_flags(id INTEGER PRIMARY KEY, t INTEGER, agent TEXT, kind TEXT, pid TEXT, note TEXT);
 """
 
 # Status-button events written by the front desk. Anything else in `events`
@@ -127,13 +132,33 @@ class Store:
                          "VALUES(?,?,?,?,?,?,?,?,?,?,?)",
                          (t, kind, told_status, told_low, told_high, waited, int(completed), accurate, satisfied, reuse, int(noisy)))
 
-    def add_llm_call(self, row: dict):
-        """One persona-agent call (Milestone 4). The full prompt and reply are kept so a
-        run can be replayed exactly and inspected in the Agents view."""
+    def add_llm_call(self, table: str, row: dict):
+        """One model call: a test actor's (llm_calls, Milestone 4) or a product agent's
+        (agent_calls, Milestone 5). Separate tables, so the two never share a replay
+        stream. The full prompt and reply are kept for exact replay and inspection."""
+        if table not in ("llm_calls", "agent_calls"):
+            raise ValueError(table)
         cols = ("seq", "t", "actor", "role", "prompt_file", "prompt_sha", "prompt", "response", "ok", "error",
                 "model", "ms", "input_tokens", "output_tokens", "modeled_usd", "source")
-        self._ins(f"INSERT INTO llm_calls({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
+        self._ins(f"INSERT INTO {table}({','.join(cols)}) VALUES({','.join('?' * len(cols))})",
                   tuple(row.get(c) for c in cols))
+
+    def add_tap(self, t, pid):
+        """A patient tapped "I'm here" on the wait page (from their own visit link)."""
+        return self._ins("INSERT INTO taps(t,pid) VALUES(?,?)", (t, pid))
+
+    def add_agent_flag(self, t, agent, kind, pid, note):
+        """The only write a data-quality agent has: a flag for the desk. It changes nothing else."""
+        return self._ins("INSERT INTO agent_flags(t,agent,kind,pid,note) VALUES(?,?,?,?,?)", (t, agent, kind, pid, note))
+
+    def taps(self, t):
+        """pid -> first tap time, up to t. Runs saved before Milestone 5 have no taps."""
+        if not self.has_table("taps"):
+            return {}
+        out = {}
+        for r in self.rows("SELECT t,pid FROM taps WHERE t<=? ORDER BY t,id", (t,)):
+            out.setdefault(r["pid"], r["t"])
+        return out
 
     def has_table(self, name):
         return self.conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (name,)).fetchone() is not None

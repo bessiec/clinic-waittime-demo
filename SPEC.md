@@ -18,7 +18,7 @@ One web app with four panes (patient phone, staff console, observer dashboard, f
 
 | Pane | Who it represents | Shows | Must not |
 | --- | --- | --- | --- |
-| Patient phone | What a patient sees | Public page: wait range, minutes behind, total visit range, "updated X min ago", fixed urgent-care line. Selected patient's text thread. | Show a single number, a stale number, names or clinical details |
+| Patient phone | What a patient sees | Public page: wait range, minutes behind, total visit range, "updated X min ago", fixed urgent-care line, and an "I'm here" button (added 2026-11-29). Selected patient's text thread. | Show a single number, a stale number, names or clinical details |
 | Staff console | Front-desk view | Queue (scheduled vs walk-in), current estimate + confidence, data-quality flags, approval inbox for agent-proposed actions, one-tap "will run long" | Let an agent change the queue without approval |
 | Observer dashboard | The demo audience | Timeline per patient: told vs actual, agent decisions with one-line reasons, declines; live eval scores and pass/fail per test | Hide failures |
 
@@ -88,8 +88,8 @@ Actor agents create the world; product agents and plain code run the product. Th
 | Scenario director | Code | Clock, appointment book, staffing, injected events, fixed seed | n/a |
 | Event store | Code (SQLite) | Single source of truth for all events and messages | n/a |
 | Estimator | Code, no ML | Range from recent actual waits by visit type and time of day + people ahead + booked appointments + actual staffing + "run long" flags | n/a |
-| Guardrail layer | Code | Withhold when data > [15] min old or confidence low; add a plain "very busy" line when a walk-in range is wider than [90] min (still in minutes); attach urgent-care line; block names and clinical words | n/a |
-| Data-quality agent | LLM | Flag stale or impossible entries (roomed before check-in, no update for an hour) | Acts alone (flags only) |
+| Guardrail layer | Code | Withhold when data > [15] min old, when [3]+ people tapped "I'm here" but aren't checked in, or confidence low; add a plain "very busy" line when a walk-in range is wider than [90] min (still in minutes); attach urgent-care line; block names and clinical words | n/a |
+| Data-quality agent | LLM + code | Flag stale, impossible or missing entries (roomed before check-in, no update for an hour, people who tapped "I'm here" but aren't checked in). The count of missing people is plain code and is what the guardrail layer acts on; the LLM only adds flags with a note for the desk | Acts alone (flags only) |
 | Audit agent | LLM + code | Compare posted ranges to outcomes; propose widening, with a one-line reason | Proposes, staff approves |
 | Patient text agent | LLM | Answer "how long?" from the current estimate, in the patient's language | Acts alone, inside guardrails |
 | Exception agent | LLM | Draft messages for late patients, missed notifications, queue changes, rescheduling | Proposes, staff approves |
@@ -221,6 +221,7 @@ Milestones 5 and 6 merged on 2026-11-27 to keep the project small.
   - Each agent has a plain-code stand-in used on the full test run (7 kinds of day × 20 seeds). The AI versions run on a smaller AI test run (each kind of day once) through the Claude Code CLI, recorded and replayed free.
   - Limits enforced in code: the data-quality agent can only add flags; the audit and exception agents only propose; patient text answers pass the guardrail layer or fall back to fixed text, and the text agent never sees urgent messages.
   - Evals screen (see "How they show up in the demo"), replacing Promises and goals; the run inspector is reached from its examples.
+  - "I'm here" (decided 2026-11-29, option A): patients tap "I'm here" on the wait page from their own visit link; no name or reason is collected and it never changes anyone's place. A tap the desk hasn't matched to a check-in after [2] min counts as missing for [120] min; [3]+ missing people make the page say "please call", and the desk sees a flag for each. In the simulation [80%] of arriving patients tap. Measured on 20 Kim days, E4 rose from 42% / 100% to 79% / 87%, still under the bar. Bessie chose this over counting tapped people as waiting (82% / 100%, fewer walkaways) to keep "please call" for incomplete data.
   - Very wide ranges (decided 2026-11-27), handled by cause: a swamped clinic keeps its range, in minutes, with a "very busy" line (X10); incomplete front-desk data makes the page say "please call" (data-quality agent, E4); an over-cautious top end on normal days is fixed in the estimator (with the E5 work), checked against E1–E3.
 - **Done when:** G1–G5 pass on the full test run and the AI test run; E1–E7, E9, E10 and edge cases X1–X10 pass on the tuned days (if E5 can't pass, Bessie gets options rather than a lowered bar); E8 holds for every agent decision; E11 is reported; the UI self-test and browser test pass.
 - **Leaves out:** a guided 10-minute tour (the clinic view's caption explains each moment).

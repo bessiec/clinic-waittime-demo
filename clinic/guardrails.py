@@ -1,5 +1,6 @@
 """Guardrail layer: plain code between the estimator and anything a patient
-sees. Withholds when data is stale or confidence is low, never shows a single
+sees. Withholds when data is stale, incomplete (people who tapped "I'm here" but
+aren't checked in) or confidence is low, never shows a single
 number, always attaches the fixed urgent-care line and "updated X min ago",
 and blocks names and clinical words from the rendered text."""
 import re
@@ -100,7 +101,8 @@ def render(v: PublicView, lang: str, busy_cut: int = 10**9) -> str:
     return " ".join(parts)
 
 
-def guard(est, t: int, last_event_t, cfg, blocklist, open_now=True) -> PublicView:
+def guard(est, t: int, last_event_t, cfg, blocklist, open_now=True, missing: int = 0) -> PublicView:
+    """missing: people who tapped "I'm here" but aren't on the desk's list (flags.missing_checkins)."""
     gc = cfg["guardrails"]
     age = (t - last_event_t) if last_event_t is not None else None
     v = PublicView(t=t, status="range", updated_min_ago=age if age is not None else 0)
@@ -111,6 +113,8 @@ def guard(est, t: int, last_event_t, cfg, blocklist, open_now=True) -> PublicVie
         v.status, v.reason = "declined", "no data yet"
     elif age > gc["stale_minutes"]:
         v.status, v.reason = "declined", f"data {age} min old"
+    elif missing >= cfg["im_here"]["decline_at"]:
+        v.status, v.reason = "declined", f"{missing} here but not checked in"
     elif est is None or est.confidence < gc["min_confidence"]:
         v.status, v.reason = "declined", "low confidence" if est is not None else "no estimate"
     else:

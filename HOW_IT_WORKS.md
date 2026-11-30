@@ -61,6 +61,7 @@ fallback if a name or clinical term shows up. Since 2026-11-27 a walk-in range w
 2026-11-28 Bessie chose to keep it in minutes ("about 100–305 min") rather than hours. Width
 alone never turns the page into "please call"; incomplete data will, through the data-quality agent.
 Check X10 grades it, and also checks every walk-in line is worded "about 25–50 min" or "under 10 min", never "about under 10 min".
+Since 2026-11-29 it also says "please call" when 3 or more people tapped "I'm here" but aren't on the desk's list (see Data-quality flags); the count comes from plain code, never from the AI agent.
 
 ## Urgent check and texting (`clinic/urgent.py`, `clinic/texting.py`)
 A keyword list in both languages decides if a patient text is urgent; the reply is a
@@ -80,6 +81,7 @@ Grace, Maria, Mr. Chen, Ana, Jordan, Rosa and Tom plus filler patients. Each see
 only the public page and its own texts, decides when to arrive, text, or walk away,
 and logs a "what I understood" note. Walk-ins leave once they have waited past the
 top of the range they were shown plus a patience margin.
+On arriving, 80% of patients tap "I'm here" on the wait page (a coin flip with its own seed, for the AI personas too, so it never changes anyone else's day).
 
 ## Evals (`evals/`)
 `python3 -m evals` runs all seven scenarios on 20 seeds in parallel (under a minute),
@@ -105,6 +107,7 @@ Plain-code checks over what the front desk recorded: roomed before check-in, che
 out without being roomed, checked in twice, in a room unusually long, passed over in
 the queue, or no update for a while. They only flag; nothing changes. The LLM
 data-quality agent adds to these in Milestone 5.
+Since 2026-11-29 there is one more check: people who tapped "I'm here" on the wait page but have no desk record at all, counted once they are 2 minutes past their tap and for 2 hours after it. Each one is flagged for the desk, and 3 or more make the page say "please call". This count is the only flag the page acts on.
 
 ## Finance (`evals/finance.py`)
 Counts per run (patients seen, room-minutes, walkaways with and without the product,
@@ -127,6 +130,9 @@ Since Milestone 4.5 the same panes are laid out for a lay audience. The clinic v
 
 ## AI test actors (`clinic/actors/llm.py`, `llm_frontdesk.py`, `llm_patients.py`, `prompts/actors/`)
 From Milestone 4 the front desk and the seven named patients can be played by AI persona agents instead of scripted rules. Each persona's habits live in its own prompt file; the agent sees only what that person would see (the desk sees its backlog and waiting room, a patient sees the public page and its own texts) and answers each time with one action in a fixed JSON format. Calls go through the Claude Code CLI on Bessie's subscription (API keys are stripped from its environment, so nothing is billed), every reply is saved in the run's `llm_calls` table, and a failed call falls back to the scripted rule and is logged.
+
+## Data-quality agent (`clinic/agents/`, `prompts/agents/`)
+The first product AI agent (Milestone 5, step 1). Every 10 minutes it reads what the staff console shows (the desk's records and the "I'm here" taps, never what really happened) and may add up to 4 flags, each with a one-line note for the desk. It has its own prompts, its own caller and its own call log (`agent_calls`), so it never shares a model call or a replay stream with a test actor. Its limit is code, not prompt: the only thing it can write is a flag, and a flag naming someone it wasn't shown or using a medical word is dropped. It runs only on AI or replayed days; the 20-seed test run uses the plain-code flags.
 
 ## Persona fidelity (`evals/fidelity.py`, check F1)
 These checks grade the actors, not the product: did Kim really go quiet in a crowd (for 20–45 minutes, not the rest of the day), did Mr. Chen arrive about 30 minutes early, did Rosa write only in Spanish. A desk persona's guesses are compared with a fair headcount guess at that minute, so the check measures the habit rather than the day. On scripted runs they pass by construction; on the AI run they show whether an agent drifted toward polite and punctual.

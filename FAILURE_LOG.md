@@ -265,3 +265,15 @@ and the next day plays normally.
 valid, $0 billed (13 min). Gates G1–G5 pass, F1 8/8 personas as written (Kim: one 26-min quiet stretch), X10
 106 very busy views with 0 wrong, no "about under" anywhere. E4 fails on this day (18%) as expected: the open
 fresh-but-incomplete-data problem, next for the data-quality agent. Replay is exact and the web preview loads.
+
+## 2026-11-29 — Milestone 5, step 1: "I'm here" and the data-quality agent
+
+**2026-11-29 · E4 · stopping the page made the data worse.** First version: 3+ people who tapped "I'm here"
+without a desk check-in make the page say "please call". A sweep over saved runs promised about 90% both ways,
+but the real run on 20 Kim days gave 61% / 91%, with 1,095 should-stop minutes instead of 671. Two causes.
+(1) The sweep had read a suite folder that keeps only failing days, so it tuned on one Kim day. (2) Feedback
+the sweep couldn't see: walk-ins shown "please call" give up after 45 min (those shown a range wait to its top),
+so walkaways doubled (121 → 239); Kim never records that they left, so her list now counts people who are gone,
+which taps can't reveal. Fix: settings re-tuned with real runs on all 20 days (grace 2 min, stop at 3 missing):
+79% / 87%. Still under the 90% bar. Counting tapped people as waiting instead measured 82% / 100% with 66
+walkaways; Bessie chose to keep "please call" (SPEC), so E4 stays failing on Kim days and is reported as such.

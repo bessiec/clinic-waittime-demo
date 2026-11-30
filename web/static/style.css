@@ -484,3 +484,10 @@ body[data-view="clinic"] .runbar.compact #change-day, body[data-view="clinic"] .
 /* "Watch the demo" lives in the play bar on the clinic view only */
 #demo-bar { display: none; }
 body[data-view="clinic"] #demo-bar { display: inline-flex; }
+
+/* "I'm here" on the patient page (display only; simulated patients decide) */
+.imhere { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; }
+.imhere:empty { display: none; }
+.imhere-btn { flex: none; border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 13.5px; background: var(--surface); }
+.imhere-btn.done { background: var(--good-soft); border-color: var(--accent-line); color: var(--good-ink); }
+.flag.ai { background: var(--surface); border-color: var(--line-2); color: inherit; }

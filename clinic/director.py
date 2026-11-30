@@ -6,7 +6,9 @@ minute at a time. Both paths run the identical tick."""
 import random
 from pathlib import Path
 
-from . import proposals, texting
+from . import flags, proposals, texting
+from .agents.caller import make_agent_caller
+from .agents.data_quality import DataQualityAgent
 from .actors.frontdesk import PERSONAS as DESK
 from .actors.patients import PERSONAS as PATIENTS
 from .actors.llm import make_caller
@@ -163,6 +165,11 @@ class Director:
             self.desk = LLMDesk(self.desk, cfg, self.caller, {p.pid: p.name for p in patients.values()})
             self.actors = [LLMPatient(a, cfg, self.caller, self.store) if a.p.persona != "filler" else a
                            for a in self.actors]
+        # Product agents (Milestone 5): own caller, own prompts, own log table.
+        self.agent_caller = make_agent_caller(self.actors_mode, cfg, self.store, self.replay_from) if self.product else None
+        self.dq_agent = DataQualityAgent(cfg, self.agent_caller, self.store, self.book,
+                                         {p.pid: p.name for p in patients.values()}) if self.agent_caller else None
+        self.tap_rng = random.Random(f"{self.seed}:tap")   # own stream: other draws keep their days
         self.agent_by_pid = {a.p.pid: a for a in self.actors if isinstance(a, LLMPatient)}
         self.store.add_run(self.run_id, self.scenario, self.seed, self.desk.name, self.open_t, self.close_t)
         for p in patients.values():
@@ -232,7 +239,8 @@ class Director:
             st.add_estimate(est)
             # 4. guardrails build the public view
             state = st.recorded_state(t)
-            view = guard(est, t, state.last_event_t, cfg, self.blocklist, open_now=True)
+            missing = len(flags.missing_checkins(st, t, cfg))
+            view = guard(est, t, state.last_event_t, cfg, self.blocklist, open_now=True, missing=missing)
             st.add_view(view)
         else:
             state = st.recorded_state(t)
@@ -245,6 +253,9 @@ class Director:
                     e = world.checkin(t, p.pid)
                     st.add_truth(t, e["type"], p.pid, e["data"])
                     p.told_status, p.told_low, p.told_high = view.status, view.wait_low, view.wait_high
+                    # "I'm here" on the wait page: some patients tap it, some don't.
+                    if self.product and self.tap_rng.random() < cfg["im_here"]["tap_rate"]:
+                        st.add_tap(t, p.pid)
                     desk.observe(t, [e], world)
                     if p.asks_desk:
                         lo, hi, pt, text = desk.verbal(t, p.pid, view, world)
@@ -289,6 +300,9 @@ class Director:
                     to_pos = after.index(pr["pid"]) if pr["pid"] in after else None
                     st.add_queue_change(t, pr["pid"], aid, from_pos, to_pos, {"effective_appt": t})
             self.pending_proposals = still
+        # 6b. the data-quality agent looks at the desk's records and may add flags (nothing else)
+        if self.dq_agent is not None and t < self.close_t:
+            self.dq_agent.step(t)
         # 7. truth queue snapshot for G3
         st.add_truth(t, "queue_snapshot", None, world.order(t))
         st.commit()
@@ -301,7 +315,8 @@ class Director:
         cfg, st = self.cfg, self.store
         fc = cfg["finance"]
         sms = st.one("SELECT COUNT(*) n FROM messages")["n"]
-        calls = st.one("SELECT COUNT(*) n FROM llm_calls WHERE source != 'skipped'")["n"]
+        calls = sum(st.one(f"SELECT COUNT(*) n FROM {tb} WHERE source != 'skipped'")["n"]
+                    for tb in ("llm_calls", "agent_calls"))   # test actors + product agents
         # Agent calls go through the owner's Claude subscription (or a free replay):
         # billed $0. What they would cost at API prices is in llm_calls.modeled_usd.
         st.add_costs(self.run_id, model_calls=calls, model_usd=0.0, sms_count=sms,

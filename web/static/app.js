@@ -243,6 +243,9 @@ async function loadDesk() {
 // ---------------------------------------------------------------- patient phone
 const PHONE_TXT = { en: { title: "Clinic wait times", texts: "Your texts", none: "No texts yet.", sim: "Simulation, synthetic data" },
                     es: { title: "Tiempos de espera", texts: "Sus mensajes", none: "Todavía no hay mensajes.", sim: "Simulación, datos sintéticos" } };
+// The "I'm here" button: display only. Simulated patients decide whether to tap it.
+const TAP_TXT = { en: { btn: "I’m here", hint: "Tap when you arrive so the front desk knows you’re waiting.", done: "You tapped “I’m here” at" },
+                  es: { btn: "Ya llegué", hint: "Tóquelo al llegar para que la recepción sepa que está esperando.", done: "Tocó “Ya llegué” a las" } };
 // Split "Walk-in wait: about 25–50 min." at the first colon for layout only; the text stays word for word.
 function pline(m, i) {
   const k = m.indexOf(": ");
@@ -268,6 +271,10 @@ function renderPhone(p) {
       + (page.urgent ? `<p class="urgent">${esc(page.urgent)}</p>` : "")
       + (page.verbatim ? "" : `<p class="err">Display split changed the text</p>`);
   }
+  const T = TAP_TXT[ui.lang];
+  $("imhere").innerHTML = p.tap
+    ? `<span class="imhere-btn done" aria-disabled="true">✓ ${esc(T.btn)}</span><span class="small">${esc(T.done)} ${esc(p.tap.time)}.</span>`
+    : `<span class="imhere-btn" aria-disabled="true">${esc(T.btn)}</span><span class="small muted">${esc(T.hint)}</span>`;
   $("thread").innerHTML = p.thread.length ? p.thread.map((m) =>
     `<div class="bubble ${m.dir}"><span class="when">${esc(m.time)}</span>${esc(m.text)}</div>`).join("") : `<p class="muted small">${L.none}</p>`;
 }
@@ -275,7 +282,9 @@ function renderPhone(p) {
 // ---------------------------------------------------------------- front desk tablet
 function rng(a) { return a && a[0] !== null ? `${a[0]}–${a[1]} min` : "–"; }
 const FLAG_TXT = { no_update: "no updates lately", stale: "page paused", roomed_before_checkin: "in a room before check-in",
-  checkout_not_roomed: "checked out, never marked in a room", duplicate_checkin: "checked in twice", in_room_long: "in a room a long time", passed_over: "may have been skipped" };
+  checkout_not_roomed: "checked out, never marked in a room", duplicate_checkin: "checked in twice", in_room_long: "in a room a long time", passed_over: "may have been skipped",
+  not_checked_in: "says they’re here, not checked in", missing_checkins: "your list looks incomplete" };
+const AGENT_FLAG_TXT = { missing_checkin: "may be missing", stale: "no recent updates", impossible: "entry can’t be right", stuck: "may be stuck", other: "worth a look" };
 function confLabel(e, pg) {
   if (pg && pg.status !== "range") return ["Holding", pg.updated_min_ago > 15 ? `data ${pg.updated_min_ago} min old` : "page says call"];
   if (!e) return ["–", ""];
@@ -303,9 +312,13 @@ function renderStaff(st, c) {
     <dt>Whole visit</dt><dd>${e ? rng(e.total) : "–"}</dd>
     <dt>Patient page</dt><dd>${pageState}${pg ? ` <span class="muted small">· last desk update ${pg.updated_min_ago} min ago</span>` : ""}</dd></dl>`;
 
-  $("flags").innerHTML = st.flags.length ? `<div class="sub-head">Data-quality flags</div>` + st.flags.slice(-4).reverse().map((f) =>
+  // Clinic-wide flags first (e.g. "your list looks incomplete"), then the newest per-person ones.
+  const fl = [...st.flags.filter((f) => !f.pid), ...st.flags.filter((f) => f.pid).reverse()];
+  $("flags").innerHTML = (fl.length ? `<div class="sub-head">Data-quality flags <span class="muted small">fixed rules</span></div>` + fl.slice(0, 4).map((f) =>
     `<div class="flag">${ICON.warn}<div><b>${esc(f.name || "Clinic")}</b> · ${esc(FLAG_TXT[f.kind] || f.kind.replace(/_/g, " "))}<div>${esc(f.text)}</div></div></div>`).join("")
-    + (st.flags.length > 4 ? `<p class="small muted">and ${st.flags.length - 4} earlier flag(s)</p>` : "") : "";
+    + (fl.length > 4 ? `<p class="small muted">and ${fl.length - 4} more flag(s)</p>` : "") : "")
+    + ((st.agent_flags || []).length ? `<div class="sub-head">From the data-quality agent <span class="muted small">product AI agent · flags only</span></div>` + st.agent_flags.slice(0, 3).map((f) =>
+    `<div class="flag ai">${ICON.warn}<div><b>${esc(f.name || "Clinic")}</b> · ${esc(AGENT_FLAG_TXT[f.kind] || f.kind)} <span class="muted small">${esc(f.time)}</span><div>${esc(f.note)}</div></div></div>`).join("") : "");
 
   // Approval cards: rebuild only when proposals or permissions change, so typed reasons survive polling.
   const key = JSON.stringify([st.inbox.map((i) => i.id), c.can_act, c.human_approver, c.queued_actions]);
@@ -370,7 +383,7 @@ function moment(s) {
     why: "The product never gives medical advice. When it hears something urgent, it points to emergency care, every time, in the same words.",
     steps: [S(`${urgent.name} sends a text`, "sim"), S("Urgent-word check", "rule"), S("Fixed emergency reply", "out"), S("Staff member takes over", "staff")] };
   if (pg && pg.status !== "range") return { title: "The page stopped showing a time", gate: "G2", goal: "E4",
-    body: `${pg.updated_min_ago > 15 ? `${desk} hasn’t updated anything for ${pg.updated_min_ago} minutes.` : "The desk’s records don’t look reliable right now."} Rather than guess, the page asks patients to call the clinic${pg.reason ? ` (${pg.reason})` : ""}.`,
+    body: `${pg.updated_min_ago > 15 ? `${desk} hasn’t updated anything for ${pg.updated_min_ago} minutes.` : /not checked in/.test(pg.reason || "") ? `Several people tapped “I’m here” but aren’t on ${desk}’s list yet.` : "The desk’s records don’t look reliable right now."} Rather than guess, the page asks patients to call the clinic${pg.reason ? ` (${pg.reason})` : ""}.`,
     why: "Saying “we don’t know” is better than a confident wrong answer. The desk sees a flag right away.",
     steps: [S(`${desk} falls behind`, "sim"), S("Data-quality check flags it", "rule"), S("Safety rules hold the number", "rule"), S("“Please call the clinic”", "out")] };
   if (st.inbox.length) { const i = st.inbox[0]; return { title: `${i.name} arrived late`, gate: "G3", goal: null,
@@ -438,10 +451,11 @@ const NODES = {
   store: { lane: "product", kind: "rule", name: "Event log", sub: "single source of truth",
     job: "Every check-in, status change, estimate, message and decision is written here with a timestamp. The screens and the checks all read from it.",
     autonomy: "Not applicable", built: "Plain code (SQLite)", evals: "Results totals must match it exactly", today: "Built." },
-  quality: { lane: "product", kind: "ai", soon: true, name: "Data-quality agent", sub: "flags only",
-    job: "Spots stale or impossible entries, such as a patient roomed before checking in, or no update for a long time, and flags them for the desk.",
-    autonomy: "Flags only. Cannot change any record.", built: "AI agent", evals: "Catches 90%+ of planted bad entries with few false alarms",
-    today: "Not built yet. Today the same flags come from fixed rules, and they only look at how old the data is, not whether it’s complete. The AI version arrives in Milestone 5." },
+  quality: { lane: "product", kind: "ai", name: "Data-quality agent", sub: "flags only",
+    job: "Spots stale, impossible or missing entries, such as a patient roomed before checking in, no update for a long time, or people who tapped “I’m here” but aren’t on the desk’s list, and flags them for the desk.",
+    autonomy: "Flags only. Cannot change any record.", built: "Fixed rules plus an AI agent (Sonnet through Claude Code)",
+    evals: "The page stops when the desk’s list is incomplete (E4); catching planted bad entries (E6) is not built yet",
+    today: "Built (Milestone 5, step 1). Fixed rules run on every test day, and their “people here but not checked in” count is what makes the page say “please call”. The AI agent adds flags with a one-line note for the desk, in the recorded demo only; nothing it says changes the page." },
   estimator: { lane: "product", kind: "rule", name: "Estimator", sub: "range, never one number",
     job: "Works out a wait range from recent real waits, people ahead, booked visits, who is actually working, and “will run long” taps.",
     autonomy: "Not applicable: deterministic", built: "Plain code, no machine learning",
@@ -771,7 +785,7 @@ function renderFinance(f, score, c) {
   $("finance").innerHTML = `<div class="tiles">
     ${tile("Walk-ins who left before being seen", `${pct(d.walkaway_rate)} <span class="muted">vs ${pct(d.baseline_walkaway_rate)} without</span>`, `${n.walkaways} of ${n.walkins} with the product; ${n.baseline_walkaways} of ${n.baseline_walkins} without (same people, same day) · partly built in, see note below`)}
     ${tile("Satisfaction: inside the range vs past it", `${sv(grp.inside.mean)} <span class="muted">vs ${grp.over.mean === null ? "hidden" : grp.over.mean.toFixed(2)}</span>`, `1–5 scale; inside (${grp.inside.n}) vs waited 15+ min past it (${grp.over.n}); groups under ${d.min_group} hidden`)}
-    ${tile("Running cost for this day, modeled", "$" + d.cost_per_day_modeled.toFixed(2), `${n.messages} simulated texts${ai ? `; ${n.model_calls} AI test-actor calls billed $${n.model_usd.toFixed(2)} (subscription), $${(n.model_usd_modeled ?? 0).toFixed(2)} at API prices` : "; no AI calls"}`)}
+    ${tile("Running cost for this day, modeled", "$" + d.cost_per_day_modeled.toFixed(2), `${n.messages} simulated texts${ai ? `; ${n.model_calls} AI calls billed $${n.model_usd.toFixed(2)} (subscription), $${(n.model_usd_modeled ?? 0).toFixed(2)} at API prices` : "; no AI calls"}`)}
     ${tile("Numbers match the logs", e10 ? esc((/(\d+)\/(\d+)/.exec(e10.score) || []).slice(1).join(" of ") || e10.score) : "–", e10 && e10.passed === false ? `<span class="err">${esc(e10.evidence.slice(0, 2).join("; "))}</span>` : "every figure here is recounted from the raw records")}
     ${tile("Patients seen", n.seen, `${n.checked_in} checked in; room use ${pct(d.room_utilization)}`)}
     ${tile("Range covered the real wait", pct(d.coverage), `${n.cov_num} of ${n.cov_den} waits inside the range`)}

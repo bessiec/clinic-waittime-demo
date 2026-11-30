@@ -21,7 +21,7 @@ from evals.scored import e10_finance_reconciles
 from .server import LABEL, STATIC, Handler, make_server, suites_summary
 
 TABLES = ["truth", "events", "estimates", "views", "messages", "verbal_estimates", "proposals",
-          "approvals", "queue_changes", "notes", "survey", "human_actions"]
+          "approvals", "queue_changes", "notes", "survey", "human_actions", "taps"]
 
 
 class Check:
@@ -102,6 +102,42 @@ def main(cfg):
     tom = s["phone"]["thread"]
     ok("Tom's thread gets the fixed urgent reply", any(m["dir"] == "out" and m["text"] == URGENT_TEXT["en"] for m in tom))
     ok("staff console: estimate, queue lists and flags present", s["staff"] is not None and "flags" in s["staff"])
+
+    # "I'm here": a patient's own tap shows on their phone, and only theirs
+    taps = {r["pid"]: r["t"] for r in st.rows("SELECT pid, MIN(t) t FROM taps GROUP BY pid")}
+    named = [p for p in ("grace", "maria", "chen", "ana", "rosa", "tom") if p in taps]
+    untapped = [p for p in ("grace", "maria", "chen", "ana", "rosa", "tom", "jordan") if p not in taps]
+    shown = [get(f"/api/state?pid={p}")["phone"]["tap"] for p in named]
+    ok("\"I'm here\" taps show on the patient's own phone", named and all(x and x["t"] == taps[p] for x, p in zip(shown, named))
+       and all(get(f"/api/state?pid={p}")["phone"]["tap"] is None for p in untapped[:2]),
+       f"{len(taps)} taps; tapped: {', '.join(named)}; not tapped: {', '.join(untapped)}")
+
+    # data-quality agent: its limit is in code. A scripted fake reply tries to name someone it
+    # was never shown, use a clinical word, and pile on flags; only allowed flags get written,
+    # and no other table changes.
+    from clinic.agents.data_quality import DataQualityAgent
+
+    class FakeCaller:
+        def call(self, t, actor, role, prompt_file, prompt, schema):
+            return {"flags": [{"kind": "impossible", "who": "Nobody Here", "note": "move them up"},
+                              {"kind": "other", "who": None, "note": "Tom has chest pain"},
+                              {"kind": "missing_checkin", "who": None, "note": "Several people are here but not checked in."},
+                              {"kind": "stale", "who": "Tom", "note": "Check on Tom."},
+                              {"kind": "other", "who": None, "note": "extra 1"}, {"kind": "other", "who": None, "note": "extra 2"}]}
+    tmp = sqlite3.connect(":memory:")
+    st.conn.backup(tmp)
+    from clinic.store import Store
+    mem = Store.__new__(Store); mem.path = ":memory:"; mem.conn = tmp; tmp.row_factory = sqlite3.Row
+    before = {tb: mem.one(f"SELECT COUNT(*) n FROM {tb}")["n"] for tb in TABLES}
+    nm = {r["pid"]: r["name"] for r in mem.rows("SELECT pid,name FROM patients")}
+    bk = {r["pid"]: (r["kind"], r["appt"]) for r in mem.rows("SELECT pid,kind,appt FROM patients")}
+    added = DataQualityAgent(cfg, FakeCaller(), mem, bk, nm).step(open_t + cfg["agents"]["data_quality_every_minutes"] * 6)
+    after = {tb: mem.one(f"SELECT COUNT(*) n FROM {tb}")["n"] for tb in TABLES}
+    notes = [r["note"] for r in mem.rows("SELECT note FROM agent_flags")]
+    ok("data-quality agent can only add flags; unknown names and clinical words are dropped",
+       before == after and len(notes) == len(added) <= cfg["agents"]["data_quality_max_flags"]
+       and not any("chest" in n or "move them" in n for n in notes),
+       f"{len(notes)} of 6 suggested flags kept: {'; '.join(notes)}")
 
     # scorecard equals the suite grader on the same run
     ui = {r["id"]: (r["passed"], r["score"]) for r in s["scorecard"]}
