@@ -305,3 +305,17 @@ falls back to the fixed text), but it would have thrown away good Spanish replie
 fixed text because the number-word check blocks "hora". Cause: the list blocked the bare word ("hour") to stop
 "una hora", which also blocked "the time of your appointment". Fix: block only phrases that give a duration
 ("una hora", "an hour", "horas", "hours").
+
+## 2026-11-30 — Milestone 5, step 4: the audit agent
+
+**2026-11-30 · suite · the audit never fired.** First version counted only walk-ins the desk had recorded as
+roomed. The suite showed no score change at all, even on the understaffed day where 18% of walk-ins wait well
+past their range. Cause: on that day walk-ins wait for hours, so by the time anyone is roomed the overs are old;
+the ones still waiting, who are the overs, were invisible to the audit. Fix: a walk-in still waiting counts once
+they are already past the top of their range. Even so it fires on 1 of 140 test days (4 with a looser trigger
+of 2 overs, not adopted): the ranges are seldom too short on the tuning days, so a quiet audit is correct.
+
+**2026-11-30 · live check · the model's arithmetic in a staff-facing reason.** The audit agent wrote "+15 min
+would have covered all 3" for waits 23–24 min past the range, which is wrong. Staff decide on that line. Fix:
+code now appends its own count ("Checked by code: +15 min would have brought 0 of 3 overs back within 10 min of
+the top"), so the number staff rely on never comes from the model.

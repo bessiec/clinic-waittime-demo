@@ -87,8 +87,8 @@ def _draft(detail):
     try:
         d = json.loads(detail)
     except (TypeError, ValueError):
-        return {"message": None, "draft_rejected": None}
-    return {"message": d.get("message"), "draft_rejected": d.get("agent_draft_rejected")}
+        return {"message": None, "draft_rejected": None, "add_minutes": None}
+    return {"message": d.get("message"), "draft_rejected": d.get("agent_draft_rejected"), "add_minutes": d.get("add_minutes")}
 
 
 def staff(store, t, cfg):
@@ -121,7 +121,7 @@ def staff(store, t, cfg):
     inbox, decided = [], []
     for p in store.rows("SELECT * FROM proposals WHERE t<=? ORDER BY id", (t,)):
         a = store.one("SELECT * FROM approvals WHERE proposal_id=? AND t<=?", (p["id"], t))
-        item = {"id": p["id"], "t": p["t"], "time": fmt_12h(p["t"]), "pid": p["pid"], "name": nm.get(p["pid"], p["pid"]),
+        item = {"id": p["id"], "t": p["t"], "time": fmt_12h(p["t"]), "pid": p["pid"], "name": nm.get(p["pid"], p["pid"]) if p["pid"] else "All wait ranges",
                 "action": p["action"], "reason": p["reason"], "source": p["source"], **_draft(p["detail"])}
         if a is None:
             inbox.append(item)
@@ -193,7 +193,7 @@ def decisions(store, t, nm):
     for p in store.rows("SELECT * FROM proposals WHERE t<=?", (t,)):
         out.append({"t": p["t"], "pid": p["pid"], "who": "exception agent (scripted)", "what": f"proposed {p['action']} for {nm.get(p['pid'])}", "why": p["reason"]})
     for a in store.rows("SELECT a.*, p.pid FROM approvals a JOIN proposals p ON p.id=a.proposal_id WHERE a.t<=?", (t,)):
-        out.append({"t": a["t"], "pid": a["pid"], "who": a["actor"], "what": f"{a['decision']} the proposal for {nm.get(a['pid'])}", "why": a["reason"]})
+        out.append({"t": a["t"], "pid": a["pid"], "who": a["actor"], "what": f"{a['decision']} the proposal for {nm.get(a['pid']) if a['pid'] else 'wider ranges'}", "why": a["reason"]})
     for q in store.rows("SELECT * FROM queue_changes WHERE t<=?", (t,)):
         out.append({"t": q["t"], "pid": q["pid"], "who": "queue", "what": f"{nm.get(q['pid'])} moved from place {q['from_pos'] + 1 if q['from_pos'] is not None else '?'} to {q['to_pos'] + 1 if q['to_pos'] is not None else '?'}",
                     "why": f"approval #{q['approval_id']}"})

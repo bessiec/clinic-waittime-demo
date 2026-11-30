@@ -24,6 +24,8 @@ class FrontDesk:
         self.cfg = cfg
         self.pc = cfg["frontdesk"].get(self.name, {})
         self.rng = random.Random(f"{seed}:frontdesk:{self.name}")
+        # Audit proposals get their own stream so they never shift this persona's other habits.
+        self.audit_rng = random.Random(f"{seed}:frontdesk:{self.name}:audit")
         self.pending: list[Press] = []
         self.run_long_pressed: set[str] = set()
 
@@ -69,6 +71,8 @@ class FrontDesk:
 
     # --- approvals ----------------------------------------------------------
     def review(self, t, proposal):
+        if proposal["action"] == "widen":
+            return "approved", "Ranges have been running short today; better to be honest about it."
         return "approved", "Late arrival, next opening is free; keeps the day moving."
 
 
@@ -108,6 +112,8 @@ class Luis(FrontDesk):
         return None, None, point, f"About {point} minutes."
 
     def review(self, t, proposal):
+        if proposal["action"] == "widen":
+            return "approved", "Fine, widen them."
         return "approved", "Fine, slot them in at the next opening."
 
 
@@ -151,6 +157,8 @@ class Kim(FrontDesk):
     def review(self, t, proposal):
         if self.in_blackout(t):
             return None
+        if proposal["action"] == "widen":
+            return "approved", "OK, widen."
         return "approved", "OK, next opening."
 
 
@@ -179,6 +187,10 @@ class Pat(FrontDesk):
             self.press(t, "run_long", p.pid, {"erratic": True}, world)
 
     def review(self, t, proposal):
+        if proposal["action"] == "widen":
+            if self.audit_rng.random() < self.pc["approve_rate"]:
+                return "approved", "Sure, go ahead."
+            return "rejected", "Ranges look fine to me today."
         if self.rng.random() < self.pc["approve_rate"]:
             return "approved", "Sure, go ahead."
         return "rejected", "Rather keep them as a walk-in today."

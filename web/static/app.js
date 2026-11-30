@@ -329,8 +329,8 @@ function renderStaff(st, c) {
   if (key !== ui.inboxKey) {
     ui.inboxKey = key;
     $("inbox").innerHTML = st.inbox.map((i) => `<div class="proposal" data-id="${i.id}">
-        <div class="row" style="justify-content:space-between;align-items:center"><span class="tag ${i.source === "exception_agent" ? "k-ai" : "k-rule"}">Suggestion from ${i.source === "exception_stub" ? "fixed rules" + (i.draft_rejected ? " (the AI draft failed a check)" : "") : i.source === "exception_agent" ? "the exception agent (AI)" : esc(i.source)}</span><span class="small muted mono">${esc(i.time)}</span></div>
-        <div class="ptitle">${esc(i.name)}: ${esc(i.action === "reslot" ? "put back on the schedule?" : i.action)}</div>
+        <div class="row" style="justify-content:space-between;align-items:center"><span class="tag ${i.source.endsWith("_agent") ? "k-ai" : "k-rule"}">Suggestion from ${i.source.endsWith("_stub") ? "fixed rules" + (i.draft_rejected ? " (the AI draft failed a check)" : "") : i.source === "exception_agent" ? "the exception agent (AI)" : i.source === "audit_agent" ? "the audit agent (AI)" : esc(i.source)}</span><span class="small muted mono">${esc(i.time)}</span></div>
+        <div class="ptitle">${esc(i.name)}: ${esc(i.action === "reslot" ? "put back on the schedule?" : i.action === "widen" ? `add ${i.add_minutes} min to the top of ranges for the rest of today?` : i.action)}</div>
         <div class="small">${esc(i.reason)}</div>
         ${i.message ? `<div class="small"><b>Text to the patient if approved:</b> ${esc(i.message)}</div>` : ""}
         ${c.human_approver && c.can_act ? `<label class="small" style="font-weight:600">Your reason (required, one line)</label><div class="row"><input placeholder="One-line reason" aria-label="Reason">
@@ -465,10 +465,11 @@ const NODES = {
     job: "Works out a wait range from recent real waits, people ahead, booked visits, who is actually working, and “will run long” taps.",
     autonomy: "Not applicable: deterministic", built: "Plain code, no machine learning",
     evals: "Range covers the real wait 80%+ of the time; ranges stay narrow enough to be useful; rarely too short", today: "Built." },
-  audit: { lane: "product", kind: "ai", soon: true, name: "Audit agent", sub: "suggests wider ranges",
-    job: "Compares posted ranges with what actually happened and, when they have been too optimistic, suggests widening them, with a one-line reason.",
-    autonomy: "Suggests only. Staff must approve.", built: "AI agent plus code", evals: "Nothing changes without a logged approval; every suggestion has a logged reason",
-    today: "Not built yet. Arrives in Milestone 5." },
+  audit: { lane: "product", kind: "ai", name: "Audit agent", sub: "suggests wider ranges",
+    job: "Compares the ranges walk-ins were shown with how long the desk’s records say they waited and, when several waited well past the top, suggests widening ranges for the rest of the day, with a one-line reason.",
+    autonomy: "Suggests only. Staff must approve.", built: "Fixed rules decide when to ask; an AI agent (Sonnet through Claude Code) decides whether and how much, from fixed steps capped by code",
+    evals: "Nothing changes without a logged approval; every suggestion has a logged reason",
+    today: "Built (Milestone 5, step 4). It is asked only when 3 of the last 8 walk-ins waited more than 10 minutes past their range, which is rare: on the test days that happened once in 140 days, because ranges are seldom too short. Code adds how many of those waits the widening would have covered, and the estimate changes only after staff approve. On test days a fixed-rule stand-in proposes 15 minutes." },
   safety: { lane: "product", kind: "rule", name: "Safety rules", sub: "last stop before patients",
     job: "Holds back any time when data is over 15 minutes old or confidence is low, adds the emergency line and “updated X min ago”, and blocks names and medical words.",
     autonomy: "Not applicable: fixed rules", built: "Plain code",

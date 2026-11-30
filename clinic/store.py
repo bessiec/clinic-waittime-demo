@@ -219,5 +219,13 @@ class Store:
             out[r["pid"]] = json.loads(r["detail"])["effective_appt"]
         return out
 
+    def widening(self, t):
+        """Minutes added to the top of ranges by approved audit proposals, in effect at t."""
+        n = 0
+        for r in self.rows("SELECT p.detail FROM proposals p JOIN approvals a ON a.proposal_id=p.id "
+                           "WHERE p.action='widen' AND a.decision='approved' AND a.t<=?", (t,)):
+            n += json.loads(r["detail"]).get("add_minutes", 0)
+        return n
+
     def proposed_pids(self):
         return {r["pid"] for r in self.rows("SELECT pid FROM proposals")}

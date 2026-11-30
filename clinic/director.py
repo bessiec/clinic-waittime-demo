@@ -12,6 +12,7 @@ from .agents.caller import make_agent_caller
 from .agents.patient_text import PatientTextAgent
 from .agents.data_quality import DataQualityAgent
 from .agents.exception import ExceptionAgent
+from .agents.audit import AuditAgent
 from .actors.frontdesk import PERSONAS as DESK
 from .actors.patients import PERSONAS as PATIENTS
 from .actors.llm import make_caller
@@ -178,6 +179,8 @@ class Director:
         self.agent_caller = make_agent_caller(self.actors_mode, cfg, self.store, self.replay_from) if self.product else None
         self.dq_agent = DataQualityAgent(cfg, self.agent_caller, self.store, self.book,
                                          {p.pid: p.name for p in patients.values()}) if self.agent_caller else None
+        self.audit_agent = AuditAgent(cfg, self.agent_caller) if self.agent_caller else None
+        self.last_audit_t = None
         self.exception_agent = ExceptionAgent(cfg, self.agent_caller) if self.agent_caller else None
         self.text_agent = PatientTextAgent(cfg, self.agent_caller, self.book) if self.agent_caller else None
         self.tap_rng = random.Random(f"{self.seed}:tap")   # own stream: other draws keep their days
@@ -302,6 +305,23 @@ class Director:
                     detail["agent_draft_rejected"] = note     # the agent's draft failed a check: fixed text used
                 pr["id"] = st.add_proposal(t, pr["pid"], pr["action"], json.dumps(detail), pr["reason"], source)
                 pending.append(pr)
+            # The audit: code decides when to ask; the agent (AI days) decides whether and how much.
+            if t < self.close_t and not any(pr["action"] == "widen" for pr in pending):
+                pr = proposals.audit_scan(t, st, self.book, cfg, self.last_audit_t, self.open_t)
+                if pr is not None:
+                    self.last_audit_t = t
+                    pr["source"], note = "audit_stub", None
+                    if self.audit_agent is not None:
+                        propose, add, reason, note = self.audit_agent.decide(t, pr, st.widening(t))
+                        if note is None:
+                            pr["source"], pr["reason"], pr["detail"] = "audit_agent", reason, {"add_minutes": add}
+                            if not propose:
+                                st.add_event(t, "audit_decision", None, "audit", {"propose": False, "reason": reason})
+                                pr = None
+                    if pr is not None:
+                        detail = pr["detail"] | ({"agent_draft_rejected": note} if note else {})
+                        pr["id"] = st.add_proposal(t, None, "widen", json.dumps(detail), pr["reason"], pr["source"])
+                        pending.append(pr)
             still = []
             for pr in pending:
                 if self.approver == "human":

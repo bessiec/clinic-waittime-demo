@@ -168,6 +168,16 @@ model = "sonnet"
 data_quality_every_minutes = 10  # how often the data-quality agent looks at the desk's records
 data_quality_max_flags = 4       # most flags it may add per look
 text_max_chars = 240             # longest answer the patient text agent may write (code adds the updated line and urgent line after it)
+# Audit (Milestone 5 step 4). PROPOSED, not in SPEC: when the audit is asked to look, how
+# far it may widen, and how often. Plain code checks the signal; the agent decides whether
+# and how much (one of audit_steps), capped by code at audit_max_widen_minutes for the day.
+audit_lookback = 8               # the most recent this many walk-ins with a known outcome (roomed, or still waiting past their range)
+audit_over_minutes = 10          # one "over" = recorded wait more than this past the top of the range shown at check-in
+audit_min_over = 3               # this many "overs" in the lookback asks the audit to look
+audit_steps = [5, 10, 15, 20]    # widening amounts the agent may pick (the scripted stand-in picks the middle one)
+audit_default_widen_minutes = 15 # the stand-in's pick on scripted days
+audit_max_widen_minutes = 30     # most the top of the ranges may be widened in one day, approved in total
+audit_cooldown_minutes = 60      # at most one audit proposal this often
 
 [ui]
 host = "127.0.0.1"

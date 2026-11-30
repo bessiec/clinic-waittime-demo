@@ -180,6 +180,7 @@ def estimate(store, book: dict, t: int, cfg) -> Estimate:
     widen = ec["low_sample_widen_minutes"] if samples < ec["min_samples_today"] else 0
     if run_long:
         widen += ec["run_long_widen_minutes"]
+    widen += store.widening(t)    # approved audit proposals (Milestone 5): staff OK'd a wider top for today
 
     def span(probe, probe_avail=None, min_width=ec["min_range_width"]):
         lo = _simulate(waiting, upcoming_lo, free_at, mean_visit, t, cfg, probe, probe_avail)

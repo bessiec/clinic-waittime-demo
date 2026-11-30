@@ -195,6 +195,30 @@ def main(cfg):
        all(g[0] is None for g in got[:3]) and got[3][1] == drafts[3]["message"] and g3_before and g3_after.passed is False,
        "; ".join(g[2] for g in got[:3]) + f" | G3: {g3_after.evidence[:1]}")
 
+    # audit agent: proposes only. Its amount is capped by code at what's left of the day's limit,
+    # a medical word in the reason falls back to the stand-in, and a widening changes the
+    # estimate only once staff approve it.
+    from clinic.agents.audit import AuditAgent
+    from clinic.estimator import estimate
+    room = 10
+    apr = {"rows": [{"checkin": open_t + 5, "shown": (10, 25), "waited": 50, "still_waiting": False}] * 3,
+           "room": room}
+    apr["overs"] = apr["rows"]
+    aud = AuditAgent(cfg, FakeDraft([{"propose": True, "add_minutes": 20, "reason": "3 of 3 walk-ins over."},
+                                     {"propose": True, "add_minutes": 10, "reason": "Fever cases run long."},
+                                     {"propose": False, "add_minutes": 5, "reason": "Could be late entries."}]))
+    a1, a2, a3 = (aud.decide(open_t + 90, apr, cfg["agents"]["audit_max_widen_minutes"] - room) for _ in range(3))
+    tw = open_t + 120
+    est0 = estimate(mem, bk, tw, cfg)
+    pid_ = mem.add_proposal(tw - 5, None, "widen", json.dumps({"add_minutes": 15}), "test", "audit_stub")
+    est_pending = estimate(mem, bk, tw, cfg)
+    mem.add_approval(tw - 2, pid_, "dana", "approved", "test")
+    est1 = estimate(mem, bk, tw, cfg)
+    ok("audit agent: amount capped by code, medical words dropped, widening applies only after approval",
+       a1[:2] == (True, room) and a2[0] is None and a3[0] is False
+       and est_pending.wait_high == est0.wait_high and est1.wait_high >= est0.wait_high + 15 and est1.wait_low == est0.wait_low,
+       f"asked 20, got {a1[1]}; {a2[3]}; top {est0.wait_high} -> pending {est_pending.wait_high} -> approved {est1.wait_high}")
+
     # scorecard equals the suite grader on the same run
     ui = {r["id"]: (r["passed"], r["score"]) for r in s["scorecard"]}
     ev = {r.id: (r.passed, r.score) for r in grade(str(LIVE / f"{sc}_s{seed}.sqlite"), sc, cfg, seed,
