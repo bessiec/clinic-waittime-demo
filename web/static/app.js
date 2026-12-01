@@ -149,9 +149,10 @@ async function suites() {
 }
 
 // ---------------------------------------------------------------- views
-const VIEWS = ["clinic", "flow", "evals", "evolved", "actors", "inspect"];
+const VIEWS = ["clinic", "flow", "evals", "actors", "inspect"];
 function showView(v, push = true) {
   if (v === "promises" || v === "results") v = "evals";   // old links: Results now lives on the Evals screen
+  if (v === "evolved") v = "flow";                         // the decision cards now live on How it works
   if (!VIEWS.includes(v)) v = "clinic";
   ui.view = v;
   VIEWS.forEach((x) => ($("view-" + x).hidden = x !== v));
@@ -164,15 +165,15 @@ function showView(v, push = true) {
   document.body.dataset.view = v;
   document.querySelectorAll("[data-view]").forEach((a) => a.classList.toggle("on", a.dataset.view === v));
   if (push && location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
-  if (v === "flow") renderFlow();
+  if (v === "flow") { renderFlow(); renderDecisionLog(); }
   if (v === "evals") { renderPromises(); renderCaught(); renderResultsSuite(); if (ui.last?.control) renderTrend(ui.last.control); }
-  if (v === "evolved") renderEvolved();
   const more = document.querySelector(".more-menu"); if (more) { more.open = false; more.classList.toggle("on", ["actors", "inspect"].includes(v)); }
   if (v === "actors") loadAgents(true);
   if (v === "inspect" && ui.tab === "suite") loadSuites();
   if (ui.last?.loaded) poll(true);
 }
-document.querySelectorAll("[data-view-link]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); showView(a.dataset.viewLink); window.scrollTo({ top: 0 }); }));
+document.querySelectorAll("[data-view-link]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); showView(a.dataset.viewLink);
+  const t = a.dataset.scroll && document.getElementById(a.dataset.scroll); if (t) setTimeout(() => t.scrollIntoView({ block: "start", behavior: "smooth" }), 150); else window.scrollTo({ top: 0 }); }));
 document.querySelectorAll("[data-view]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); showView(a.dataset.view); window.scrollTo({ top: 0 }); }));
 window.addEventListener("hashchange", () => showView(location.hash.slice(1), false));
 
@@ -575,11 +576,6 @@ const LADDER = [
   { t: "Acts alone, inside the safety rules", s: "Every reply is checked by the safety rules before a patient sees it.", ids: ["textagent"] },
   { t: "Acts alone, flags only", s: "Can point out problems; can’t change any record.", ids: ["quality"] },
   { t: "No AI: plain code", s: "The wait estimate and the safety rules, so results are predictable and replayable.", ids: ["estimator", "safety"] }];
-const PRINCIPLES = [
-  { t: "A range, never one number", s: "One number sounds precise and is usually wrong. Patients see a range and when it was last updated.", g: "G5" },
-  { t: "Say “call us” rather than guess", s: "When the front desk’s data is old, the page stops showing a time instead of guessing.", g: "G2" },
-  { t: "A person approves anything that moves someone in line", s: "Software can suggest; staff decide, with a logged reason.", g: "G3" },
-  { t: "Emergencies get fixed text no AI can change", s: "Urgent words always get the same pre-approved reply pointing to emergency care.", g: "G1" }];
 function renderFlow() {
   const nodes = (ids) => `<div class="nodes">${ids.map((id, j) => { const n = NODES[id];
     return `<button type="button" class="node kind-${n.kind}${n.soon ? " soon" : ""}${ui.flowSel === id ? " on" : ""}" data-node="${id}" aria-pressed="${ui.flowSel === id}"><b>${esc(n.name)}</b><span>${esc(n.sub)}</span></button>${j < ids.length - 1 ? ICON.arrow : ""}`; }).join("")}</div>`;
@@ -591,9 +587,6 @@ function renderFlow() {
     <section class="card ladder" aria-label="How much the AI may do on its own"><div class="h3" style="margin:0">How much each part may do on its own</div>
       <div class="small muted" style="margin:2px 0 10px">Every product AI agent has a fixed level, enforced in code. The more it could affect a patient, the less it does alone.</div>
       ${LADDER.map((r) => `<div class="rung"><div class="rung-l"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div><div class="rung-c">${r.ids.map((id) => `<button type="button" class="node kind-${NODES[id].kind}${NODES[id].soon ? " soon" : ""}${ui.flowSel === id ? " on" : ""}" data-node="${id}"><b>${esc(NODES[id].name)}</b><span>${esc(NODES[id].sub)}</span></button>`).join("")}</div></div>`).join("")}</section>
-    <section class="card" aria-label="How it was iterated through"><div class="h3" style="margin:0">How it was iterated through</div>
-      <div class="small muted" style="margin:2px 0 10px">The product choices behind the design. Each one is enforced by a check that runs on every test day.</div>
-      <div class="principles">${PRINCIPLES.map((p) => `<a href="#evals" class="principle" data-evcard='${esc(JSON.stringify({ key: p.g }))}'><b>${esc(p.t)}</b><span>${esc(p.s)}</span><span class="link">How it’s checked →</span></a>`).join("")}</div></section>
     <section class="checker" aria-label="Checking">${ICON.shield}<div><div class="t">Checked from the outside</div><div class="small">A separate checker replays 7 kinds of day, 20 times each, and grades the logs against what really happened. It never sees the product’s reasoning, only the record.</div></div><a href="#evals" data-view-link="evals" class="btn small" style="text-decoration:none">See the evals</a></section>`;
   $("flow-main").querySelectorAll("[data-node]").forEach((b) => (b.onclick = () => { ui.flowSel = b.dataset.node; renderFlow(); }));
   $("flow-main").querySelectorAll("[data-view-link]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); showView(a.dataset.viewLink); }));
@@ -778,13 +771,13 @@ function caughtHtml(list) {
     <h3>${esc(c.title)}</h3><p>${esc(c.what)}</p><p class="fix"><b>${c.status === "open" ? "Next:" : "Fix:"}</b> ${esc(c.fix.replace(/^Planned: /, ""))}</p></article>`).join("");
 }
 var decisions = null;
-async function renderEvolved() {
+async function renderDecisionLog() {
   if (!decisions) { try { decisions = await (await fetch("decisions.json", { cache: "no-store" })).json(); } catch { decisions = []; } }
-  if (!caught) { try { caught = await (await fetch("caught.json", { cache: "no-store" })).json(); } catch { caught = []; } }
   $("decisions-log").innerHTML = decisions.map((d) => `<article class="dcard"><div class="small muted mono">${esc(d.date)}</div><h3>${esc(d.title)}</h3>
     <dl><dt>Question</dt><dd>${esc(d.question)}</dd><dt>Options</dt><dd>${esc(d.options)}</dd><dt>Evidence</dt><dd>${esc(d.evidence)}</dd>
-      <dt>Chose</dt><dd class="chose">${esc(d.chose)}</dd><dt>Cost</dt><dd>${esc(d.cost)}</dd></dl></article>`).join("");
-  $("caught-short").innerHTML = caughtHtml([...caught].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3));
+      <dt>Chose</dt><dd class="chose">${esc(d.chose)}</dd><dt>Cost</dt><dd>${esc(d.cost)}</dd></dl>
+    ${d.check ? `<a href="#evals" class="small" data-evcard='${esc(JSON.stringify({ key: d.check }))}'>How it’s checked →</a>` : ""}</article>`).join("");
+  bindEvcards($("decisions-log"));
 }
 
 // ---------------------------------------------------------------- run inspector

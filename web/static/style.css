@@ -567,3 +567,5 @@ body[data-view="evals"] .runbar, body[data-view="evolved"] .runbar, body[data-vi
 .allnums[open] > summary { margin-bottom: 12px; }
 .allnums { display: block; }
 .allnums > *:not(summary) { margin-top: 12px; }
+
+.decisions-sec { margin-top: 24px; }
