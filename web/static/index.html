@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -8,6 +8,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
+<script>try { const t = localStorage.getItem("theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {}</script>
 </head>
 <body>
 <div class="wrap">
@@ -25,6 +26,7 @@
     <a href="#clinic" data-view="clinic" class="on"><span class="vnum">1</span> The clinic</a>
     <a href="#flow" data-view="flow"><span class="vnum">2</span> How it works</a>
     <a href="#evals" data-view="evals"><span class="vnum">3</span> Evals</a>
+    <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch between light and dark">☾ Dark</button>
     <details class="more-menu"><summary>More</summary>
       <div class="more-list">
         <a href="#actors" data-view="actors">Test actors</a>
@@ -90,7 +92,7 @@
       <div class="hero-cta">
         <button id="demo" class="btn primary big">▶ Watch a day play out</button>
       </div>
-      <p class="small muted">About 4 minutes: one recorded afternoon. <a href="#flow" data-view-link="flow" data-scroll="decisions">Tested on 140 simulated days. See how it was iterated through →</a></p>
+      <p class="small muted">About 4 minutes: one recorded afternoon. <a href="#flow" data-view-link="flow" data-scroll="design-decisions">Tested on 140 simulated days. See how it was iterated through →</a></p>
       <details class="setup card" id="setup">
         <summary><b>Try a different day</b> <span class="small muted">· pick the kind of day and the crowd, and decide approvals yourself</span></summary>
         <div class="setup-body">
@@ -217,7 +219,7 @@
     <div class="flow-main" id="flow-main"></div>
     <aside class="card flow-detail" id="flow-detail" aria-live="polite"></aside>
   </div>
-  <section id="decisions" class="decisions-sec" aria-label="How it was iterated through">
+  <section id="design-decisions" class="decisions-sec" aria-label="How it was iterated through">
     <h2 class="h2" style="margin:0">How it was iterated through</h2>
     <p class="small muted" style="margin:4px 0 12px">The big calls behind the design: the question, the options, what the evidence said, what was chosen, and what it cost. Several went against the option that measured better, for a reason.</p>
     <div class="decisions" id="decisions-log"></div>

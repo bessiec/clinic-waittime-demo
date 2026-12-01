@@ -569,3 +569,6 @@ body[data-view="evals"] .runbar, body[data-view="evolved"] .runbar, body[data-vi
 .allnums > *:not(summary) { margin-top: 12px; }
 
 .decisions-sec { margin-top: 24px; }
+
+.theme-toggle { font: inherit; font-weight: 600; font-size: 14px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); cursor: pointer; }
+.theme-toggle:hover { border-color: var(--accent-line); }

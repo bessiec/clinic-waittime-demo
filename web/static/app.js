@@ -1039,3 +1039,13 @@ async function renderWrong() {
 }
 renderWrong();
 document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setTimeout(renderWrong, 0)));
+
+// ---------------------------------------------------------------- light / dark
+// Light by default (clinics are bright places); the choice is remembered on this device only.
+function setTheme(t) {
+  document.documentElement.dataset.theme = t;
+  $("theme-toggle").textContent = t === "dark" ? "☀ Light" : "☾ Dark";
+  try { localStorage.setItem("theme", t); } catch (e) {}
+}
+setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
+$("theme-toggle").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
