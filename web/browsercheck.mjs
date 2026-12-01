@@ -38,7 +38,7 @@ await sleep(1000);
 // Loaded but not started: the panes must render without an error (the error line catches what poll() swallows)
 const startErr = await js(`document.getElementById("err").textContent`);
 check("Run simulation starts playing, so the button visibly does something", playing.startsWith("Pause"), playing);
-check("Start button loads a run, with no error before the day starts", (await js(`document.getElementById("source").textContent`)).includes("Normal day (patient mix 42)") && (await js(`document.getElementById("source").textContent`)).includes("you approve changes") && !startErr, startErr || "");
+check("Start button loads a run, with no error before the day starts", (await js(`document.getElementById("source").textContent`)).includes("Normal day · a simulated afternoon") && (await js(`document.getElementById("source").textContent`)).includes("you approve changes") && !startErr, startErr || "");
 // Step until a proposal card appears
 let cards = 0;
 for (let i = 0; i < 80 && !cards; i++) {

@@ -483,7 +483,7 @@ body[data-view="clinic"] .runbar.compact #change-day, body[data-view="clinic"] .
 .demo-sec .stage { align-items: flex-start; }
 
 /* "Watch the demo" lives in the play bar on the clinic view only */
-#demo-bar { display: none; }
+#demo-bar, body[data-view] #demo-bar { display: none !important; }
 body[data-view="clinic"] #demo-bar { display: inline-flex; }
 
 /* "I'm here" on the patient page (display only; simulated patients decide) */
@@ -572,3 +572,16 @@ body[data-view="evals"] .runbar, body[data-view="evolved"] .runbar, body[data-vi
 
 .theme-toggle { font: inherit; font-weight: 600; font-size: 14px; padding: 9px 14px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); cursor: pointer; }
 .theme-toggle:hover { border-color: var(--accent-line); }
+
+/* 1. one "Watch a day play out" button: the one by the headline; the play bar keeps Play/Pause */
+#demo-bar, body[data-view] #demo-bar { display: none !important; }
+/* 5. How it works: a one-line sequence of steps */
+.seq { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.seq .step { font: inherit; font-size: 13.5px; font-weight: 650; padding: 7px 11px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); cursor: pointer; }
+.seq .step.kind-sim { background: var(--sim-soft); color: var(--sim-ink); border: 1px dashed var(--sim-line); }
+.seq .step.kind-ai { background: var(--accent-soft); color: var(--accent-soft-ink); border-color: var(--accent-line); }
+.seq .step.kind-staff { background: var(--staff-soft); color: var(--staff-ink); border-color: var(--staff-line); }
+.seq .step.kind-out { background: var(--dark); color: var(--dark-ink); border-color: var(--dark); }
+.seq .step.on { outline: 2px solid var(--accent); outline-offset: 2px; }
+.seq .arr { color: var(--faint); }
+.seq-card .wall { margin-top: 12px; }

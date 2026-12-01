@@ -304,8 +304,8 @@ function renderControl(s) {
   if (c.stopped_by) $("err").textContent = `The day stopped at ${c.time}: ${c.stopped_by}`;
   $("source").textContent = c.mode === "review"
     ? `Saved test day: ${day}, from the test run on ${shortDate(src.suite)}. Read only.`
-    : src.demo ? `Now playing: the recorded demo · ${day} · AI plays ${desk} at the front desk and the patients`
-    : `Now playing: your simulation · ${day} · people follow written rules · ${src.approver === "human" ? "you approve changes" : "the front desk approves changes"}${src.replay ? ` · replaying your ${src.replayed_actions} staff action(s)` : ""}`;
+    : src.demo ? `${scName(src.scenario)} · a recorded afternoon, played by AI`
+    : `${scName(src.scenario)} · a simulated afternoon${src.approver === "human" ? " · you approve changes" : ""}`;
 }
 async function loadDesk() {
   try {
@@ -511,7 +511,7 @@ function renderMoment(s) {
 
 // ---------------------------------------------------------------- how it connects
 const NODES = {
-  director: { lane: "world", kind: "rule", name: "Day script", sub: "clock, bookings, staffing",
+  director: { lane: "world", kind: "rule", name: "The day’s setup", sub: "opening hours, appointments, who’s working",
     job: "Runs the simulated afternoon: the clock, the appointment book, who is working, and surprises like a walk-in rush. The patient mix number makes every day replayable exactly.",
     autonomy: "Not applicable: it sets the scene", built: "Plain code", evals: "Replays must match exactly, table for table", today: "Built." },
   desk: { lane: "world", kind: "sim", name: "Front desk", sub: "Dana, Luis, Kim, Pat",
@@ -524,7 +524,7 @@ const NODES = {
     autonomy: "Acts freely inside the simulation", built: "Two ways: written rules, or an AI persona prompt for the 7 named patients",
     evals: "Persona fidelity, and each persona is also a named test moment (Tom, Rosa, Mr. Chen…)",
     today: "Built. The walk-in crowd stays rule-based even in the demo." },
-  store: { lane: "product", kind: "rule", name: "Event log", sub: "single source of truth",
+  store: { lane: "product", kind: "rule", name: "The record", sub: "everything entered, shown and sent, with the time",
     job: "Every check-in, status change, estimate, message and decision is written here with a timestamp. The screens and the checks all read from it.",
     autonomy: "Not applicable", built: "Plain code (SQLite)", evals: "Results totals must match it exactly", today: "Built." },
   quality: { lane: "product", kind: "ai", name: "Data-quality agent", sub: "flags only",
@@ -576,14 +576,20 @@ const LADDER = [
   { t: "Acts alone, inside the safety rules", s: "Every reply is checked by the safety rules before a patient sees it.", ids: ["textagent"] },
   { t: "Acts alone, flags only", s: "Can point out problems; can’t change any record.", ids: ["quality"] },
   { t: "No AI: plain code", s: "The wait estimate and the safety rules, so results are predictable and replayable.", ids: ["estimator", "safety"] }];
+function seq(ids) {   // a one-line sequence of small clickable steps
+  return `<div class="seq">${ids.map((id, j) => { const n = NODES[id];
+    return `<button type="button" class="step kind-${n.kind}${ui.flowSel === id ? " on" : ""}" data-node="${id}" aria-pressed="${ui.flowSel === id}">${esc(n.name)}</button>${j < ids.length - 1 ? `<span class="arr" aria-hidden="true">→</span>` : ""}`; }).join("")}</div>`;
+}
 function renderFlow() {
   const nodes = (ids) => `<div class="nodes">${ids.map((id, j) => { const n = NODES[id];
     return `<button type="button" class="node kind-${n.kind}${n.soon ? " soon" : ""}${ui.flowSel === id ? " on" : ""}" data-node="${id}" aria-pressed="${ui.flowSel === id}"><b>${esc(n.name)}</b><span>${esc(n.sub)}</span></button>${j < ids.length - 1 ? ICON.arrow : ""}`; }).join("")}</div>`;
   $("flow-main").innerHTML = `
-    <section class="lane world" aria-label="The simulated world"><div><div class="lane-title">The simulated world</div><div class="lane-sub">Test actors standing in for real people. They make mistakes on purpose and are not graded on the product’s goals.</div></div>${nodes(["director", "desk", "patients"])}</section>
-    <div class="wall">${ICON.lock}<div><strong>A wall between the two.</strong> Simulated people and product agents never share a prompt or an AI call, so the demo is not grading its own homework. The only thing that crosses is what the front desk records.</div></div>
-    <section class="lane product" aria-label="The product"><div><div class="lane-title">The product</div><div class="lane-sub">Every step is logged, so every check can be traced to a minute.</div></div>${nodes(["store", "quality", "estimator", "audit", "safety", "urgent", "textagent", "page"])}
-      <div class="side"><div class="lane-sub" style="font-weight:700">Side path: anything that would affect other patients</div>${nodes(["exception", "approve", "queue"])}</div></section>
+    <section class="card seq-card" aria-label="How a day flows"><div class="h3" style="margin:0">How a day flows</div>
+      <div class="small muted" style="margin:2px 0 10px">Simulated people make the day; the product turns what the front desk records into what patients see. Click any step for its job and limits.</div>
+      ${seq(["director", "desk", "patients", "store", "quality", "estimator", "safety", "urgent", "textagent", "page"])}
+      <div class="small muted" style="margin:10px 0 6px">Anything that would move someone in line takes the side path:</div>
+      ${seq(["exception", "approve", "queue"])}
+      <div class="wall">${ICON.lock}<div><strong>A wall between the two.</strong> The simulated people and the product’s AI helpers never share a prompt or an AI call, so the demo isn’t grading its own homework.</div></div></section>
     <section class="card ladder" aria-label="How much the AI may do on its own"><div class="h3" style="margin:0">How much each part may do on its own</div>
       <div class="small muted" style="margin:2px 0 10px">Every product AI agent has a fixed level, enforced in code. The more it could affect a patient, the less it does alone.</div>
       ${LADDER.map((r) => `<div class="rung"><div class="rung-l"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div><div class="rung-c">${r.ids.map((id) => `<button type="button" class="node kind-${NODES[id].kind}${NODES[id].soon ? " soon" : ""}${ui.flowSel === id ? " on" : ""}" data-node="${id}"><b>${esc(NODES[id].name)}</b><span>${esc(NODES[id].sub)}</span></button>`).join("")}</div></div>`).join("")}</section>
