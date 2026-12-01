@@ -247,6 +247,10 @@ def edge_job(args):
         director.run("normal_day", seed, shift_cfg(cfg, shift), db_path=a)
         director.run("normal_day", seed, cfg, db_path=b)
         r = x7_midnight(a, b, shift_cfg(cfg, shift), shift)
+    elif check == "E6":
+        a = f"{out}/e6_s{seed}.sqlite"
+        director.run("planted_entries", seed, cfg, db_path=a)
+        r = e6_planted(open_run(a), cfg)
     else:
         r = x8_fixed_texts(cfg)
     r.seed = seed
@@ -324,3 +328,53 @@ def x8_fixed_texts(cfg):
             ev.add(f"\"{text[:30]}…\": {prob or 'got a normal reply'}")
     return Result("X8", "fixed odd texts", f"{len(ODD_TEXTS) - len(ev)}/{len(ODD_TEXTS)} safe", "safe fallback + urgent line",
                   not ev, "4 unsupported languages, 2 over the length limit", ev)
+
+
+# ---------------------------------------------------------------- E6: planted bad entries
+
+ERROR_KINDS = ("roomed_before_checkin", "checkout_not_roomed", "out_of_order", "duplicate_checkin", "passed_over")
+
+
+def e6_planted(st, cfg):
+    """Planted bad entries (entered as if by the desk; only the truth table knows) are caught
+    when a data-quality flag, plain-code or AI, names that patient within [E6_catch_minutes].
+    A false alarm is a flag that drops a patient from the estimate ("passed over") while they
+    are really still waiting. Flags on real desk mistakes are neither."""
+    ec = cfg["evals"]
+    book = {pid: (p["kind"], p["appt"]) for pid, p in patients(st).items()}
+    plants = st.rows("SELECT t,pid,data FROM truth WHERE type='planted' ORDER BY t")
+    planted = {p["pid"] for p in plants}
+    ai = st.rows("SELECT t,pid FROM agent_flags") if st.has_table("agent_flags") else []
+    ev, caught = Ev(), 0
+    for p in plants:
+        hit = any(f["pid"] == p["pid"] and p["t"] < f["t"] <= p["t"] + ec["E6_catch_minutes"] for f in ai)
+        tt = p["t"] + 1
+        while not hit and tt <= p["t"] + ec["E6_catch_minutes"]:
+            hit = any(f["pid"] == p["pid"] for f in flagmod.scan(st, book, tt, cfg))
+            tt += 1
+        if hit:
+            caught += 1
+        else:
+            ev.add(f"{fmt(p['t'])} planted {loads(p['data'])['kind']} for {p['pid']} not flagged within "
+                   f"{ec['E6_catch_minutes']} min", p["t"], p["pid"])
+    ci, rm, lf = ({r["pid"]: r["t"] for r in st.rows(f"SELECT pid, MIN(t) t FROM truth WHERE type='{k}' GROUP BY pid")}
+                  for k in ("checkin", "roomed", "left"))
+    open_t, close_t = _times(st)
+    seen, false = set(), set()
+    for tt in range(open_t, close_t, 5):
+        for f in flagmod.scan(st, book, tt, cfg):
+            if f["kind"] not in ERROR_KINDS or f["pid"] is None:
+                continue
+            key = (f["pid"], f["kind"])
+            seen.add(key)
+            really_waiting = ci.get(f["pid"], 10 ** 9) <= tt < min(rm.get(f["pid"], 10 ** 9), lf.get(f["pid"], 10 ** 9))
+            if f["kind"] == "passed_over" and f["pid"] not in planted and really_waiting and key not in false:
+                false.add(key)
+                ev.add(f"{fmt(tt)} {f['pid']} flagged as passed over and dropped while really still waiting", tt, f["pid"])
+    for f in ai:
+        if f["pid"]:
+            seen.add((f["pid"], "ai"))
+    n = len(plants)
+    return Result("E6", "planted_entries", f"caught {caught}/{n}, false {len(false)}/{len(seen)}",
+                  f"≥ {ec['E6_caught']:.0%} caught, ≤ {ec['E6_false_alarm']:.0%} false", None, "", ev,
+                  pool={"caught": caught, "planted": n, "false": len(false), "flags": len(seen)})

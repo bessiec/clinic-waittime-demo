@@ -40,6 +40,8 @@ def scan(store, book, t, cfg):
             flag("roomed_before_checkin", pid, r.roomed, f"Marked roomed at {fmt(r.roomed)} before any check-in.")
         if r.checked_out is not None and r.roomed is None and not r.left:
             flag("checkout_not_roomed", pid, r.checked_out, f"Checked out at {fmt(r.checked_out)} but never marked roomed.")
+        if r.checked_out is not None and r.roomed is not None and r.roomed > r.checked_out:
+            flag("out_of_order", pid, r.roomed, f"Marked roomed at {fmt(r.roomed)} after being checked out at {fmt(r.checked_out)}.")
         if r.checkin_count > 1:
             flag("duplicate_checkin", pid, r.checkin, f"Checked in {r.checkin_count} times.")
         if r.roomed is not None and r.checked_out is None and t - r.roomed >= fc["in_room_minutes"]:

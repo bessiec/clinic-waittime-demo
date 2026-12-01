@@ -43,5 +43,9 @@ EDGE_SCENARIOS = {
         "frontdesk": "dana", "surge": False, "providers_absent": 0, "holdout": False, "provider_out_at": "15:00",
         "description": "EDGE X5. A normal day, but one provider goes home at 3 PM.",
     },
+    "planted_entries": {
+        "frontdesk": "dana", "surge": False, "providers_absent": 0, "holdout": False, "plant": True,
+        "description": "E6. A normal day with Dana, plus bad entries planted as if the desk typed them.",
+    },
 }
 

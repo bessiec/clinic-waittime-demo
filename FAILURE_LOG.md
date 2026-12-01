@@ -339,3 +339,31 @@ delay texts for patients due within 90 min. X9 then passed 20/20 (it is a hold-o
 layer the clinic was open, so the page kept showing ranges after 5 PM. Found by reading the code while planning
 X1, not by an eval; the new X1 check now guards it. Fix: closed outside hours, with Bessie's wording. Two hold-out days now count 2 fewer
 patients in E1, those checked in after 5 PM, who see the closed page instead of a range.
+
+## 2026-11-30 — E5 accepted as a finding
+
+**2026-11-30 · E5 · measured the options; none reaches 70%.** On 20 days each (scratch copy, not committed):
+assuming late booked patients stop coming after 10 min instead of 30 raised Luis 23% → 29% and Pat 49% → 53%
+but broke E3 on walk-in rush days (3% → 6%, bar 5%); expecting 82% of booked patients to show changed almost
+nothing; scoring the estimator's best guess instead of the range midpoint gave 46% / 57%; both together 52% / 61%,
+still breaking E3. Even with Pat's on-time records the best guess wins only 57%, so the gap is not data entry:
+visit lengths in the simulation are steady, so headcount × 15 ÷ providers is close to the best single guess.
+Bessie accepted E5 as a reported finding: bar unchanged, shown failing, with that explanation on its eval card.
+
+## 2026-11-30 — E6: planted bad entries
+
+**2026-11-30 · E6 · "checked out, then roomed" went unflagged.** 3 of 13 planted "checked out while waiting"
+entries were missed: when the desk then marked the patient roomed, the checkout-without-rooming rule stopped
+firing and no rule looked at the order. Fix: a new "roomed after checkout" flag. Caught 80% → 84%.
+
+**2026-11-30 · E6 · real patients dropped as "passed over".** 6 false alarms in 10 days, all real waiting patients
+dropped from the estimate. Two causes in the passed-over rule (`active_waiting`): (1) an impossible "roomed before
+check-in" entry counted as someone being roomed ahead; (2) a patient roomed *before* another even arrived (Mr. Chen,
+30 min early, roomed at 1:54 PM; Grace checked in at 2:01 and was dropped at 2:05) counted as passing them over.
+Cause (2) happened on ordinary days too, not only with plants. Fix: only a valid entry for someone roomed after the
+patient checked in counts. False alarms 6 → 0 of 68; on the 7 kinds of day one more walk-in covered on rush days,
+nothing else moved meaningfully.
+
+**Open · E6 · someone checked in who isn't there.** The fixed rules miss 7 of 10 such plants within 30 min; caught
+84% vs the 90% bar. A missing "I'm here" tap can't tell, since 1 in 5 real patients don't tap. This is where the
+AI data-quality agent is meant to help; it is graded when the planted day is part of the recorded AI run.

@@ -267,12 +267,23 @@ def suite(args, cfg):
             fin[sc] = finance.add(fin.get(sc, {}), f)
     # Edge-case runs of their own (X5, X7 on a few fixed seeds; X8 on fixed texts).
     ec = cfg["evals"]
-    ejobs = [(c, s_, args.config, str(out)) for c in ("X5", "X7") for s_ in ec["edge_seeds"]] + [("X8", 0, args.config, str(out))]
+    ejobs = ([(c, s_, args.config, str(out)) for c in ("X5", "X7") for s_ in ec["edge_seeds"]] + [("X8", 0, args.config, str(out))]
+             + [("E6", s_, args.config, str(out)) for s_ in ec["E6_seeds"]])
     with ProcessPoolExecutor(max_workers=os.cpu_count()) as ex:
         eres = [Result(**r) for r in ex.map(edge.edge_job, ejobs)]
-    for f in out.glob("x[57]_*.sqlite"):
+    for f in list(out.glob("x[57]_*.sqlite")) + list(out.glob("e6_*.sqlite")):
         f.unlink()
     checks = []
+    e6 = [r for r in eres if r.id == "E6"]
+    cau, pla = sum(r.pool["caught"] for r in e6), sum(r.pool["planted"] for r in e6)
+    fal, fla = sum(r.pool["false"] for r in e6), sum(r.pool["flags"] for r in e6)
+    e6_ok = pla > 0 and cau / pla >= ec["E6_caught"] and (fal / fla if fla else 0) <= ec["E6_false_alarm"]
+    checks.append({"id": "E6", "scenario": "edge run: planted_entries", "threshold": e6[0].threshold, "group": "tuning",
+                   "score": f"caught {cau/pla:.0%} ({cau}/{pla}), false alarms {fal/max(fla,1):.0%} ({fal}/{fla})",
+                   "value": cau / pla if pla else 0, "passed": e6_ok, "failing_seeds": [], "spread": None, "worst_seed": None,
+                   "detail": f"{len(e6)} seeds, plain-code flags (the AI agent adds flags on AI days)",
+                   "evidence": [f"seed {r.seed}: {e}" for r in e6 for e in r.evidence][:12],
+                   "refs": [(ref or {}) | {"seed": r.seed} for r in e6 for ref in r.refs][:12]})
     for cid in ("X5", "X7", "X8"):
         rs = [r for r in eres if r.id == cid]
         row = pool(cid, rs, cfg)

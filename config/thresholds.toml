@@ -118,6 +118,10 @@ E4_decline_accuracy = 0.90       # SPEC [90%] (M2)
 E5_beat_rate = 0.70              # SPEC [70%] (M2)
 E6_caught = 0.90                 # SPEC [90%] (M5)
 E6_false_alarm = 0.10            # SPEC [10%] (M5)
+E6_seeds = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]   # the planted-entries edge day runs on these seeds
+E6_plants = 6                    # PROPOSED: bad entries planted per day, between E6_window
+E6_window = ["13:20", "16:30"]
+E6_catch_minutes = 30            # PROPOSED: a planted entry counts as caught if a flag names that patient within this long
 E7_grade = 6                     # SPEC [6]   (M5): Crawford grade level of each reply to Rosa, fixed urgent line excluded
 E7_judge_model = "opus"          # Bessie 2026-11-30: a different model from the Sonnet agents it grades; AI days only
 # E8 is a code check since 2026-11-27: every agent decision has a logged reason (100%); no threshold

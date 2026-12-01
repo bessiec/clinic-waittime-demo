@@ -223,6 +223,42 @@ class Director:
             self.store.add_human_action(t, a["kind"], a["data"])
         return acts
 
+    def _plant(self, t):
+        """E6: at a few seeded minutes, write one wrong front-desk entry. The product sees
+        it as an ordinary desk entry; the plant is recorded only in the truth table."""
+        ec = self.cfg["evals"]
+        if not hasattr(self, "plant_at"):
+            rng = random.Random(f"{self.seed}:plant")
+            lo, hi = (parse(x) for x in ec["E6_window"])
+            self.plant_at = sorted(rng.sample(range(lo, hi), ec["E6_plants"]))
+            kinds = ["roomed_no_checkin", "checkout_waiting", "duplicate_checkin", "phantom_checkin"]
+            self.plant_kinds = [kinds[i % len(kinds)] for i in range(ec["E6_plants"])]
+            rng.shuffle(self.plant_kinds)
+            self.plant_rng = rng
+        if t not in self.plant_at:
+            return
+        kind = self.plant_kinds[self.plant_at.index(t)]
+        st, state = self.store, self.store.recorded_state(t)
+        self.planted = getattr(self, "planted", set())
+        waiting = sorted(pid for pid, r in state.patients.items() if r.checkin is not None and r.roomed is None
+                         and r.checked_out is None and pid not in self.planted)
+        if kind == "roomed_no_checkin":
+            cands = sorted(pid for pid, (k, a) in self.book.items() if k == "scheduled" and pid not in state.patients and a > t)
+            typ = "roomed"
+        elif kind == "checkout_waiting":
+            cands, typ = waiting, "checked_out"
+        elif kind == "duplicate_checkin":
+            cands, typ = waiting, "checkin"
+        else:
+            cands, typ = [f"x{self.plant_at.index(t) + 1}"], "checkin"   # someone who isn't there
+        if not cands:
+            st.add_truth(t, "plant_skipped", None, {"kind": kind})
+            return
+        pid = self.plant_rng.choice(cands)
+        self.planted.add(pid)
+        st.add_event(t, typ, pid, self.desk.name, None)
+        st.add_truth(t, "planted", pid, {"kind": kind})
+
     def _no_product_view(self, t):
         return PublicView(t=t, status="none", text={"en": "", "es": ""}, reason="no product")
 
@@ -239,6 +275,9 @@ class Director:
             st.add_truth(t, "provider_out", None, {"providers": world.providers})
             if self.product:
                 st.add_event(t, "staffing", None, desk.name, {"providers": world.providers})
+        # 0b. planted bad entries (E6 edge day): entered as if by the desk; only truth knows
+        if self.sc.get("plant") and self.product:
+            self._plant(t)
         # 1. world moves: checkouts, roomings, walkaways discovered
         truth = world.advance(t)
         for e in truth:

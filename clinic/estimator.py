@@ -92,23 +92,27 @@ def active_waiting(state, book, overrides, t, cfg):
         e = QueueEntry(pid, kind, appt, r.checkin, overrides.get(pid))
         if r.roomed is None and r.checked_out is None:
             entries.append(e)
-        elif r.roomed is not None and r.roomed <= t - grace:
-            roomed_before.append(e)
+        elif r.roomed is not None and r.roomed <= t - grace and r.roomed >= r.checkin:
+            # A "roomed" entry from before the check-in is impossible (and flagged); it is
+            # never evidence that anyone else was passed over (found by E6, 2026-11-30).
+            roomed_before.append((e, r.roomed))
     # Compare like with like, by booked type. Recorded times can be late
     # (batched or delayed presses), which can make an on-time scheduled
     # patient look late; so a scheduled patient being roomed never counts as
     # passing over a walk-in, and a late scheduled patient is only ever
     # excluded by the backstop.
-    roomed_walkin = [e.checkin for e in roomed_before if e.kind == "walkin"]
-    roomed_appt = [e.override_appt if e.override_appt is not None else e.appt
-                   for e in roomed_before if e.kind == "scheduled"]
+    roomed_walkin = [e.checkin for e, _ in roomed_before if e.kind == "walkin"]
+    # Only someone roomed after this patient checked in can have passed them over: an early
+    # patient roomed before they even arrived skipped no one (found by E6, 2026-11-30).
+    roomed_appt = [(e.override_appt if e.override_appt is not None else e.appt, rt)
+                   for e, rt in roomed_before if e.kind == "scheduled"]
     waiting, excluded = [], []
     for e in entries:
         kind, appt = effective(e, cfg)
         if e.kind == "walkin":
             passed = any(ci > e.checkin for ci in roomed_walkin)
         elif kind == "scheduled":
-            passed = any(a is not None and a > appt for a in roomed_appt)
+            passed = any(a is not None and a > appt and rt > e.checkin for a, rt in roomed_appt)
         else:
             passed = False
         if passed or t - e.checkin > ec["abandoned_after_minutes"]:

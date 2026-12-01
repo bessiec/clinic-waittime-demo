@@ -47,6 +47,7 @@ const GOALS = { E1: { t: "The range covers the real wait", dir: "up", goal: 0.8,
   E3: { t: "Rarely tells someone a wait that turns out too short", dir: "down", goal: 0.05, unit: "pct" },
   E4: { t: "Stops showing a time when it should, and only then", dir: "up", goal: 0.9, unit: "pct" },
   E5: { t: "Beats the front desk’s own guess", dir: "up", goal: 0.7, unit: "pct" },
+  E6: { t: "Catches bad entries planted in the desk’s records", dir: "up", goal: 0.9, unit: "pct" },
   E7: { t: "Rosa gets replies in plain Spanish", dir: "exact" },
   E8: { t: "Every AI agent decision has a logged reason", dir: "exact" },
   E9: { t: "A late patient’s wait counts from their appointment time", dir: "exact" },
@@ -83,7 +84,13 @@ const EVAL_INFO = {
         how: "Plain code decides each minute whether the page should have stopped showing a time (data over 15 minutes old, or the desk’s count off by more than 5 people), then compares.",
         bar: "Right at least 90% of the time, both ways: stopping when it should, and showing a time when it should." },
   E5: { test: "Luis and Pat on the front desk, who answer “how long?” with their own guesses.", rec: "Each guess, the product’s range at that minute, and the real wait.",
-        how: "Plain code checks which was closer to the real wait: the middle of the product’s range, or the desk’s guess.", bar: "The product closer for at least 70% of walk-ins." },
+        how: "Plain code checks which was closer to the real wait: the middle of the product’s range, or the desk’s guess.", bar: "The product closer for at least 70% of walk-ins.",
+        note: "Not met, and kept as a finding. In this simulation visit lengths are steady, so a receptionist counting the room gets close to the best possible single guess. We tried fixing the estimator and scoring its best guess instead: neither reached 70%, and the fixes that helped made ranges too short more often. The product isn’t trying to beat that number. Its job is a range that covers the real wait, is rarely too short, and never shows stale data, whoever is on the desk." },
+  E6: { test: "Its own short run: a normal day with Dana where 6 wrong entries are planted as if she typed them (roomed with no check-in, checked out while waiting, checked in twice, someone checked in who isn’t there), on 10 seeds.",
+        rec: "The planted entries (kept where the product can’t see them) and every data-quality flag.",
+        how: "Plain code counts a plant as caught if a flag names that patient within 30 minutes. A false alarm is a flag that drops a patient from the estimate while they are really still waiting.",
+        bar: "At least 90% caught, at most 10% false alarms.",
+        note: "The fixed rules catch every kind except someone checked in who isn’t there, which they miss about 7 times in 10: 1 in 5 real patients never taps “I’m here”, so a missing tap alone can’t tell. That is the judgment the AI data-quality agent is for; it runs on the recorded AI days." },
   E7: { test: "Rosa writes only in Spanish and asks how long. Every kind of day, plus the recorded AI demo.", rec: "Each text she sent, the page at that minute, and the reply she got.",
         how: "Plain code checks each reply is in Spanish and reads at a 6th-grade level or below (Crawford formula; the fixed emergency line is left out because nothing may rewrite it). On AI days a separate judge model (Opus) also checks that the reply answers her and says nothing the page didn’t.",
         bar: "Every reply, every day. Days when Rosa is seen before she texts count as passing and are listed." },
@@ -308,7 +315,7 @@ function renderPhone(p) {
 // ---------------------------------------------------------------- front desk tablet
 function rng(a) { return a && a[0] !== null ? `${a[0]}–${a[1]} min` : "–"; }
 const FLAG_TXT = { no_update: "no updates lately", stale: "page paused", roomed_before_checkin: "in a room before check-in",
-  checkout_not_roomed: "checked out, never marked in a room", duplicate_checkin: "checked in twice", in_room_long: "in a room a long time", passed_over: "may have been skipped",
+  checkout_not_roomed: "checked out, never marked in a room", duplicate_checkin: "checked in twice", out_of_order: "roomed after checkout", in_room_long: "in a room a long time", passed_over: "may have been skipped",
   not_checked_in: "says they’re here, not checked in", missing_checkins: "your list looks incomplete" };
 const AGENT_FLAG_TXT = { missing_checkin: "may be missing", stale: "no recent updates", impossible: "entry can’t be right", stuck: "may be stuck", other: "worth a look" };
 function confLabel(e, pg) {
@@ -481,7 +488,7 @@ const NODES = {
   quality: { lane: "product", kind: "ai", name: "Data-quality agent", sub: "flags only",
     job: "Spots stale, impossible or missing entries, such as a patient roomed before checking in, no update for a long time, or people who tapped “I’m here” but aren’t on the desk’s list, and flags them for the desk.",
     autonomy: "Flags only. Cannot change any record.", built: "Fixed rules plus an AI agent (Sonnet through Claude Code)",
-    evals: "The page stops when the desk’s list is incomplete (E4); catching planted bad entries (E6) is not built yet",
+    evals: "The page stops when the desk’s list is incomplete (E4); catches bad entries planted in the desk’s records (E6)",
     today: "Built (Milestone 5, step 1). Fixed rules run on every test day, and their “people here but not checked in” count is what makes the page say “please call”. The AI agent adds flags with a one-line note for the desk, in the recorded demo only; nothing it says changes the page." },
   estimator: { lane: "product", kind: "rule", name: "Estimator", sub: "range, never one number",
     job: "Works out a wait range from recent real waits, people ahead, booked visits, who is actually working, and “will run long” taps.",
@@ -622,7 +629,7 @@ async function renderPromises() {
       <div class="seg-tabs" role="tablist" aria-label="Which days"><button role="tab" data-gset="tuning" class="${ui.goalSet === "tuning" ? "on" : ""}">Days we tuned on</button><button role="tab" data-gset="hold" class="${ui.goalSet === "hold" ? "on" : ""}">Days held back</button></div></div>
     ${ui.goalSet === "hold" ? `<div class="callout info">${ICON.info}<div>Held-back days are never used to tune the product, so they show how it copes with something new. One of them (understaffed opening) was used for a fix after Milestone 2, so it is no longer a clean test and will be replaced.</div></div>` : ""}
     <div class="goals">${rows.map(goalRow).join("")}</div>
-    <div class="small muted">Not built yet: catching planted bad entries (E6).</div></section>`;
+    <div class="small muted"></div></section>`;
   const tuned = s.checks.filter((c) => c.group === "tuning" && GOALS[c.id] && c.passed !== null);
   const gids = [...new Set(tuned.map((c) => c.id))];
   const missed = gids.filter((g) => tuned.some((c) => c.id === g && c.passed === false));
@@ -679,6 +686,7 @@ function evalCard(cid, checks) {
   return `<div class="evcard" role="region" aria-label="How this is tested">
     <dl class="ev-parts"><dt>The test</dt><dd>${esc(info.test || "")}</dd><dt>What’s recorded</dt><dd>${esc(info.rec || "")}</dd>
       <dt>How it’s graded</dt><dd>${esc(info.how || "")}</dd><dt>The bar</dt><dd>${esc(info.bar || "")}</dd></dl>
+      ${info.note ? `<div class="callout info">${ICON.info}<div>${esc(info.note)}</div></div>` : ""}
     <div class="ev-side"><div class="sub-head">A real example</div>${example}
       ${hist.length > 1 ? `<div class="sub-head" style="margin-top:12px">Over time (oldest first)</div><ul class="ev-hist">${hist.join("")}</ul>` : ""}</div></div>`;
 }

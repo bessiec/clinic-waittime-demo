@@ -49,6 +49,7 @@ roomed. It does this twice, optimistic and pessimistic, and the range spans both
 a spread. Thin data widens both ends; a "will run long" flag widens only the top. A
 patient who checked in but was passed over (someone who should have come after them
 was roomed) is left out of the waiting list; a long wait alone doesn't drop anyone.
+Since 2026-11-30 only someone roomed after a patient checked in, with a valid entry, counts as passing them over: an early patient roomed before they arrived, or an impossible "roomed before check-in" entry, no longer drops anyone (both found by E6).
 "Minutes behind" is the same simulation asked about the next booked appointment.
 
 ## Guardrail layer (`clinic/guardrails.py`)
@@ -113,6 +114,7 @@ out without being roomed, checked in twice, in a room unusually long, passed ove
 the queue, or no update for a while. They only flag; nothing changes. The LLM
 data-quality agent adds to these in Milestone 5.
 Since 2026-11-29 there is one more check: people who tapped "I'm here" on the wait page but have no desk record at all, counted once they are 2 minutes past their tap and for 2 hours after it. Each one is flagged for the desk, and 3 or more make the page say "please call". This count is the only flag the page acts on.
+Since 2026-11-30 a "roomed" entry after a checkout is flagged too ("roomed after checkout"), found by E6.
 
 ## Finance (`evals/finance.py`)
 Counts per run (patients seen, room-minutes, walkaways with and without the product,
@@ -156,6 +158,7 @@ Plain code checks that every proposal and staff decision has a one-line reason, 
 
 ## Edge cases (`evals/edge.py`)
 X1 (closed page), X2 (no patients yet), X3 (no zero shown), X4 (Jordan's no-show: once his slot has passed, the estimate equals one computed as if he had never been booked), X6 (double check-ins flagged and counted once) and X8 (odd texts that happened) are graded on every day. X5, X7 and X8 also get runs of their own: a normal day where one provider goes home at 3 PM, compared with the same day without the change (3 seeds); the normal day moved 10 hours later so it runs 11 PM to 3 AM, which must come out identical apart from the clock (3 seeds); and a fixed set of texts in other languages or over the length limit. X9 is graded on the understaffed day, a hold-out, so it is reported but never blocks. X10 is in `evals/scored.py`.
+E6 runs the same way: a normal day with Dana where 6 wrong entries are planted as if she typed them, on 10 seeds; the plants are written only to the truth table, so the product can't tell them apart. A plant is caught if a flag names that patient within 30 minutes; a false alarm is a flag that drops a patient from the estimate while they are really still waiting.
 
 ## Persona fidelity (`evals/fidelity.py`, check F1)
 These checks grade the actors, not the product: did Kim really go quiet in a crowd (for 20–45 minutes, not the rest of the day), did Mr. Chen arrive about 30 minutes early, did Rosa write only in Spanish. A desk persona's guesses are compared with a fair headcount guess at that minute, so the check measures the habit rather than the day. On scripted runs they pass by construction; on the AI run they show whether an agent drifted toward polite and punctual.
