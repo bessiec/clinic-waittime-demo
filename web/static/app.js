@@ -149,9 +149,9 @@ async function suites() {
 }
 
 // ---------------------------------------------------------------- views
-const VIEWS = ["clinic", "flow", "evals", "evolved", "results", "actors", "inspect"];
+const VIEWS = ["clinic", "flow", "evals", "evolved", "actors", "inspect"];
 function showView(v, push = true) {
-  if (v === "promises") v = "evals";   // old link
+  if (v === "promises" || v === "results") v = "evals";   // old links: Results now lives on the Evals screen
   if (!VIEWS.includes(v)) v = "clinic";
   ui.view = v;
   VIEWS.forEach((x) => ($("view-" + x).hidden = x !== v));
@@ -165,9 +165,9 @@ function showView(v, push = true) {
   document.querySelectorAll("[data-view]").forEach((a) => a.classList.toggle("on", a.dataset.view === v));
   if (push && location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
   if (v === "flow") renderFlow();
-  if (v === "evals") { renderPromises(); renderCaught(); }
+  if (v === "evals") { renderPromises(); renderCaught(); renderResultsSuite(); if (ui.last?.control) renderTrend(ui.last.control); }
   if (v === "evolved") renderEvolved();
-  const more = document.querySelector(".more-menu"); if (more) { more.open = false; more.classList.toggle("on", ["actors", "results", "inspect"].includes(v)); }
+  const more = document.querySelector(".more-menu"); if (more) { more.open = false; more.classList.toggle("on", ["actors", "inspect"].includes(v)); }
   if (v === "actors") loadAgents(true);
   if (v === "inspect" && ui.tab === "suite") loadSuites();
   if (ui.last?.loaded) poll(true);
@@ -693,9 +693,9 @@ async function renderPromises() {
     return `<section class="card" aria-label="${esc(title)}"><div style="display:flex;gap:12px;align-items:center"><span class="secnum">${num}</span><div><div class="h2" style="margin:0">${esc(title)}</div><div class="small muted">${esc(sub)}</div></div></div>
       <div class="chks">${items}</div>${openId ? cardFor(openId) : ""}</section>`;
   };
-  const tricky = checklist(TRICKY, 3, "Does it handle tricky moments?", "Yes-or-no checks on every test day, plus short runs for rare situations. Click any one for how it’s tested.");
-  const helpers = checklist(HELPERS, 4, "Are the AI helpers behaving?", "Checked on every test day; the AI versions are graded on the recorded AI days.");
-  const testing = checklist(TESTING, 6, "Checking the test itself", "If the simulated people or the numbers were off, every score above would be too.");
+  const tricky = checklist(TRICKY, 4, "Does it handle tricky moments?", "Yes-or-no checks on every test day, plus short runs for rare situations. Click any one for how it’s tested.");
+  const helpers = checklist(HELPERS, 5, "Are the AI helpers behaving?", "Checked on every test day; the AI versions are graded on the recorded AI days.");
+  const testing = checklist(TESTING, 7, "Checking the test itself", "If the simulated people or the numbers were off, every score above would be too.");
 
   // the summary: four numbers that answer "what held, what missed, what was decided"
   const missed = ACC.filter((cid) => of(cid).length && !accMet.includes(cid));
@@ -705,10 +705,10 @@ async function renderPromises() {
     <div><div class="big ${missed.length ? "bad" : ""}">${missed.length} missed</div><div class="s">${esc(missSummary(missed)) || "none"}</div></div>
     <div><div class="big">${caught.length}</div><div class="s">real problems caught and written up while building</div></div></section>`;
 
-  $("promises").innerHTML = headHtml + gatesHtml + accHtml + tricky + helpers +
-    `<p class="small muted">From the test run on ${esc(runDate(s.suite_id))}.</p>`;
+  $("promises").innerHTML = headHtml + gatesHtml + accHtml;
+  $("promises-mid").innerHTML = tricky + helpers + `<p class="small muted">From the test run on ${esc(runDate(s.suite_id))}.</p>`;
   $("promises-tail").innerHTML = testing;
-  for (const root of [$("promises"), $("promises-tail")]) {
+  for (const root of [$("promises"), $("promises-mid"), $("promises-tail")]) {
     root.querySelectorAll("[data-card]").forEach((b) => (b.onclick = () => { ui.card = ui.card?.key === b.dataset.card ? null : { key: b.dataset.card }; renderPromises(); }));
     root.querySelectorAll("[data-open]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); openSaved(s.suite_id, JSON.parse(a.dataset.open)); }));
   }
@@ -902,7 +902,7 @@ function renderFinance(f, score, c) {
   const e10 = score.find((r) => r.id === "E10");
   const ai = n.model_calls > 0;
   $("finance").innerHTML = `<div class="tiles">
-    ${tile("Walk-ins who left before being seen", `${pct(d.walkaway_rate)} <span class="muted">vs ${pct(d.baseline_walkaway_rate)} without</span>`, `${n.walkaways} of ${n.walkins} with the product; ${n.baseline_walkaways} of ${n.baseline_walkins} without (same people, same day) · partly built in, see note below`)}
+    ${tile("Walk-ins who left before being seen", `${pct(d.walkaway_rate)} <span class="muted">vs ${pct(d.baseline_walkaway_rate)} without</span>`, `${n.walkaways} of ${n.walkins} with the product; ${n.baseline_walkaways} of ${n.baseline_walkins} without (same people, same day) · partly built in, see the note above`)}
     ${tile("Satisfaction: inside the range vs past it", `${sv(grp.inside.mean)} <span class="muted">vs ${grp.over.mean === null ? "hidden" : grp.over.mean.toFixed(2)}</span>`, `1–5 scale; inside (${grp.inside.n}) vs waited 15+ min past it (${grp.over.n}); groups under ${d.min_group} hidden`)}
     ${tile("Running cost for this day, modeled", "$" + d.cost_per_day_modeled.toFixed(2), `${n.messages} simulated texts${ai ? `; ${n.model_calls} AI calls billed $${n.model_usd.toFixed(2)} (subscription), $${(n.model_usd_modeled ?? 0).toFixed(2)} at API prices` : "; no AI calls"}`)}
     ${tile("Numbers match the logs", e10 ? esc((/(\d+)\/(\d+)/.exec(e10.score) || []).slice(1).join(" of ") || e10.score) : "–", e10 && e10.passed === false ? `<span class="err">${esc(e10.evidence.slice(0, 2).join("; "))}</span>` : "every figure here is recounted from the raw records")}
@@ -925,7 +925,7 @@ async function renderResultsSuite() {
   const avg = (f) => W.reduce((a, [, d]) => a + (d[f] ?? 0), 0) / W.length;
   $("results-head").innerHTML = `<section class="card ev-head" aria-label="The short version">
     <div><div class="big">${pct(avg("coverage"))}</div><div class="s">of waits fell inside the range patients were shown; ${pct(avg("false_reassurance"))} waited 15+ minutes past it</div></div>
-    <div><div class="big">${pct(avg("walkaway_rate"))} <span class="muted" style="font-size:.55em">vs ${pct(avg("baseline_walkaway_rate"))} without</span></div><div class="s">of walk-ins left before being seen. Mostly built into the simulation (see note below), not measured</div></div>
+    <div><div class="big">${pct(avg("walkaway_rate"))} <span class="muted" style="font-size:.55em">vs ${pct(avg("baseline_walkaway_rate"))} without</span></div><div class="s">of walk-ins left before being seen. Mostly built into the simulation, not measured (why: under “See all the numbers”)</div></div>
     <div><div class="big">$${Math.min(...costs).toFixed(2)}–${Math.max(...costs).toFixed(2)}</div><div class="s">running cost per day, modeled (text messages; no AI cost on test days)</div></div>
     <div class="ev-head-note small muted">Averages across ${W.length} kinds of day, ${s.seeds} patient mixes each, from the test run on ${esc(shortDate(s.suite_id))}.</div></section>`;
   $("results-suite").innerHTML = `<h2 class="h2">Across every kind of day <span class="small muted" style="font-weight:600">(test run on ${esc(shortDate(s.suite_id))}, ${s.seeds} patient mixes each)</span></h2>
@@ -1016,7 +1016,7 @@ async function poll(now) {
     renderDecisions(s.observer);
     renderFinance(s.finance, s.scorecard, s.control);
     renderDetail(s.control);
-    if (ui.view === "results") { renderResultsSuite(); renderTrend(s.control); }
+    if (ui.view === "evals") renderTrend(s.control);
     $("err").textContent = $("err").dataset.sticky ? "" : $("err").textContent; delete $("err").dataset.sticky;
   } catch (e) { $("err").textContent = e.message; $("err").dataset.sticky = "1"; }
   finally {

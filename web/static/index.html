@@ -29,7 +29,6 @@
     <details class="more-menu"><summary>More</summary>
       <div class="more-list">
         <a href="#actors" data-view="actors">Test actors</a>
-        <a href="#results" data-view="results">Results</a>
         <a href="#inspect" data-view="inspect">Run inspector</a>
       </div>
     </details>
@@ -193,7 +192,7 @@
     <div class="teasers">
       <a href="#flow" data-view-link="flow" class="teaser"><b>How it connects</b><span>Which parts are AI and which are plain code, and how much each may do on its own.</span></a>
       <a href="#evals" data-view-link="evals" class="teaser"><b>Evals</b><span id="teaser-evals">Every promise is an automated check, run on 140 simulated days.</span></a>
-      <a href="#results" data-view-link="results" class="teaser"><b>Results</b><span>Accuracy, people who left before being seen, and modeled cost, with and without the product.</span></a>
+      <a href="#evals" data-view-link="evals" class="teaser"><b>Did it help?</b><span>People who left before being seen, with and without the product, and modeled cost. On the Evals screen.</span></a>
     </div>
   </section>
 
@@ -237,8 +236,24 @@
     </div>
   </div>
   <div id="promises"></div>
+  <section class="card" id="helped" aria-label="Did it help?">
+    <div style="display:flex;gap:12px;align-items:center"><span class="secnum">3</span><div><div class="h2" style="margin:0">Did it help? <span class="tag k-model">Money and staff time are modeled</span></div>
+      <div class="small muted">Each day is played twice with the same patients: once with the product, once without. These show how the parts relate in the simulation, not a forecast for a real clinic.</div></div></div>
+    <div id="results-head"></div>
+    <details class="allnums"><summary>See all the numbers</summary>
+      <div id="results-suite"></div>
+      <h3 class="h3">The day you’re viewing</h3>
+      <div id="finance"></div>
+      <section class="card"><div class="h3">Trend across saved test runs <span class="muted small" id="trend-note"></span></div><div id="trend"></div></section>
+  <section class="limits">
+    <div><h2>What these numbers can’t tell you</h2><p>This is a simulated clinic with synthetic people. Visit lengths and arrivals follow published averages, not one clinic’s records.</p></div>
+    <ul><li>No front-desk worker, clinician or patient has used it yet.</li><li>Staff time and costs are modeled, not measured.</li><li>Not connected to a real scheduling system; no real texts are sent.</li><li>No compliance or privacy review has been done.</li></ul>
+  </section>
+    </details>
+  </section>
+  <div id="promises-mid"></div>
   <section class="card" aria-label="What the evals caught">
-    <div style="display:flex;gap:12px;align-items:center"><span class="secnum">5</span><div class="h2" style="margin:0">What the tests caught</div></div>
+    <div style="display:flex;gap:12px;align-items:center"><span class="secnum">6</span><div class="h2" style="margin:0">What the tests caught</div></div>
     <p class="small muted" style="margin:4px 0 12px">Real problems found while building this, newest first: by the checks above, and sometimes by hand. Every one is written up in the <a href="https://github.com/bessiec/clinic-waittime-demo/blob/main/FAILURE_LOG.md" target="_blank" rel="noopener">failure log</a> with its cause and fix.</p>
     <div class="caught" id="caught"></div>
   </section>
@@ -260,28 +275,6 @@
     <div class="caught" id="caught-short"></div>
   </section>
   <footer class="foot">Simulation, synthetic data. Every decision is written up in SPEC.md and FAILURE_LOG.md.</footer>
-</main>
-
-<!-- ============================================================ RESULTS -->
-<main id="view-results" class="view" hidden aria-label="Results in this simulation">
-  <div class="view-head">
-    <div class="eyebrow">More detail</div>
-    <h1>Results in this simulation <span class="tag k-model">Money and staff time are modeled</span></h1>
-    <p class="lede">Each day is played twice with the same patients: once with the product, once without. These show how the parts relate in the simulation. They are not a forecast for a real clinic.</p>
-  </div>
-  <div id="results-head"></div>
-  <h2 class="h2">This day</h2>
-  <div id="finance"></div>
-  <div id="results-suite"></div>
-  <section class="card">
-    <div class="h3">Trend across saved test runs <span class="muted small" id="trend-note"></span></div>
-    <div id="trend"></div>
-  </section>
-  <section class="limits">
-    <div><h2>What these numbers can’t tell you</h2><p>This is a simulated clinic with synthetic people. Visit lengths and arrivals follow published averages, not one clinic’s records.</p></div>
-    <ul><li>No front-desk worker, clinician or patient has used it yet.</li><li>Staff time and costs are modeled, not measured.</li><li>Not connected to a real scheduling system; no real texts are sent.</li><li>No compliance or privacy review has been done.</li></ul>
-  </section>
-  <footer class="foot">Simulation, synthetic data. Costs and staff time are modeled.</footer>
 </main>
 
 <!-- ============================================================ TEST ACTORS -->

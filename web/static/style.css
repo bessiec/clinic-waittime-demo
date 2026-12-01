@@ -559,3 +559,11 @@ body[data-view="evals"] .runbar, body[data-view="evolved"] .runbar, body[data-vi
 .secline { display: flex; gap: 12px; align-items: center; margin: 22px 0 -6px; font-size: 20px; }
 .ev-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
 @media (max-width: 760px) { .acc { grid-template-columns: 1fr; gap: 10px; } }
+
+/* "Did it help?" on the Evals screen: headline numbers, the rest behind "See all the numbers" */
+#helped { display: flex; flex-direction: column; gap: 14px; }
+#helped .ev-head { box-shadow: none; border: 1px solid var(--line-2); }
+.allnums > summary { cursor: pointer; font-weight: 700; color: var(--accent); }
+.allnums[open] > summary { margin-bottom: 12px; }
+.allnums { display: block; }
+.allnums > *:not(summary) { margin-top: 12px; }
