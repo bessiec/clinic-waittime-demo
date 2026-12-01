@@ -336,6 +336,6 @@ which takes about an hour, though the staffing gap is known at opening. Fix: bei
 delay texts for patients due within 90 min. X9 then passed 20/20 (it is a hold-out check, so reported only).
 
 **2026-11-30 · X1 · page said a wait after closing.** Before this step the director always told the guardrail
-layer the clinic was open, so the page kept showing ranges after 5 PM. The new X1 check is what found it while I
-was reading the code. Fix: closed outside hours, with Bessie's wording. Two hold-out days now count 2 fewer
+layer the clinic was open, so the page kept showing ranges after 5 PM. Found by reading the code while planning
+X1, not by an eval; the new X1 check now guards it. Fix: closed outside hours, with Bessie's wording. Two hold-out days now count 2 fewer
 patients in E1, those checked in after 5 PM, who see the closed page instead of a range.
