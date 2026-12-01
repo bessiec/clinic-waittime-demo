@@ -329,6 +329,7 @@ def suites_summary(limit=6):
             c["refs"] = [r | {"kept": f"{c['scenario']}_s{r.get('seed')}.sqlite" in kept} for r in c.get("refs", [])]
             c["failing_kept"] = [s for s in c["failing_seeds"] if f"{c['scenario']}_s{s}.sqlite" in kept]
         out.append({"suite_id": res["suite_id"], "created": res["created"], "seeds": len(res["seeds"]),
+                    "scenarios": res.get("scenarios", []),
                     "checks": res["checks"], "finance": res.get("finance")})
     return out
 

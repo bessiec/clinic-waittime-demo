@@ -17,17 +17,22 @@
     <div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
     <div>
       <div class="brand-name">Clinic Wait Time</div>
-      <div class="brand-sub" id="brand-sub">Walk-in patients can’t tell how long they’ll wait. This page gives them an honest range, or says “call us” when it isn’t sure.</div>
+      <div class="brand-sub" id="brand-sub">A friendly wait time for patients, and a friendly path when something goes wrong.</div>
     </div>
     <span class="tag k-simdata"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3"/></svg>Simulation, synthetic data</span>
   </div>
   <nav class="views" aria-label="Views">
-    <a href="#clinic" data-view="clinic" class="on">Clinic view</a>
-    <span class="views-sep">Behind the scenes</span>
-    <a href="#flow" data-view="flow">How it connects</a>
-    <a href="#evals" data-view="evals">Evals</a>
-    <a href="#results" data-view="results">Results</a>
-    <a href="#actors" data-view="actors">Test actors</a>
+    <a href="#clinic" data-view="clinic" class="on"><span class="vnum">1</span> The clinic</a>
+    <a href="#flow" data-view="flow"><span class="vnum">2</span> How it works</a>
+    <a href="#evals" data-view="evals"><span class="vnum">3</span> Evals</a>
+    <a href="#evolved" data-view="evolved"><span class="vnum">4</span> How it evolved</a>
+    <details class="more-menu"><summary>More</summary>
+      <div class="more-list">
+        <a href="#actors" data-view="actors">Test actors</a>
+        <a href="#results" data-view="results">Results</a>
+        <a href="#inspect" data-view="inspect">Run inspector</a>
+      </div>
+    </details>
   </nav>
 </header>
 
@@ -87,7 +92,7 @@
       <div class="hero-cta">
         <button id="demo" class="btn primary big">▶ Watch a day play out</button>
       </div>
-      <p class="small muted">About 4 minutes: one recorded afternoon. <a href="#evals" data-view-link="evals">Tested on 140 simulated days. See how it was iterated through →</a></p>
+      <p class="small muted">About 4 minutes: one recorded afternoon. <a href="#evolved" data-view-link="evolved">Tested on 140 simulated days. See how it was iterated through →</a></p>
       <details class="setup card" id="setup">
         <summary><b>Try a different day</b> <span class="small muted">· pick the kind of day and the crowd, and decide approvals yourself</span></summary>
         <div class="setup-body">
@@ -205,8 +210,8 @@
 <!-- ============================================================ HOW IT CONNECTS -->
 <main id="view-flow" class="view" hidden aria-label="How the parts connect">
   <div class="view-head">
-    <div class="eyebrow">Behind the scenes</div>
-    <h1>How the parts connect</h1>
+    <div class="eyebrow">2 · How it works</div>
+    <h1>How it works</h1>
     <p class="lede">Simulated people create the day. The product reads what they record and decides what patients see. Click any part to see its job, how much it may do on its own, and which checks guard it.</p>
   </div>
   <div class="key"><span class="tag k-sim">Simulated person (test actor)</span><span class="tag k-ai">Product AI agent</span><span class="tag k-rule">Fixed rule (plain code)</span><span class="tag k-staff">Staff decision</span><span class="tag k-out">What patients see</span><span class="tag k-soon">Not built yet</span></div>
@@ -214,6 +219,7 @@
     <div class="flow-main" id="flow-main"></div>
     <aside class="card flow-detail" id="flow-detail" aria-live="polite"></aside>
   </div>
+  <p class="next-link"><a href="#evals" data-view-link="evals">Next: the evals →</a></p>
   <footer class="foot">Simulation, synthetic data. No triage or medical advice anywhere in the product.</footer>
 </main>
 
@@ -221,29 +227,45 @@
 <main id="view-evals" class="view" hidden aria-label="Evals">
   <div class="view-head row-between">
     <div>
-      <div class="eyebrow">Behind the scenes</div>
+      <div class="eyebrow">3 · Evals</div>
       <h1>Evals</h1>
       <p class="lede" id="prom-lede">Every promise the product makes is an automated check, run on many simulated days. Safety promises must hold on every single day. Accuracy goals are reported honestly, including the ones not met yet.</p>
       <p class="small muted">Click any promise or goal to see how it’s tested and a real example.</p>
     </div>
     <div class="row" style="gap:8px;flex-wrap:wrap">
-      <a href="#inspect" data-view-link="inspect" class="btn ghost" style="text-decoration:none">Open the run inspector</a>
       <button type="button" id="toggle-ids" class="btn ghost" aria-pressed="false" title="Show the check IDs used in SPEC.md">Show test IDs</button>
     </div>
   </div>
   <div id="promises"></div>
   <section class="card" aria-label="What the evals caught">
-    <div class="h2" style="margin:0">What the evals caught</div>
-    <p class="small muted" style="margin:4px 0 12px">Real problems found while building this, by the checks above and sometimes by hand. Every one is written up in the <a href="https://github.com/bessiec/clinic-waittime-demo/blob/main/FAILURE_LOG.md" target="_blank" rel="noopener">failure log</a> with its cause and fix.</p>
+    <div style="display:flex;gap:12px;align-items:center"><span class="secnum">5</span><div class="h2" style="margin:0">What the tests caught</div></div>
+    <p class="small muted" style="margin:4px 0 12px">Real problems found while building this, newest first: by the checks above, and sometimes by hand. Every one is written up in the <a href="https://github.com/bessiec/clinic-waittime-demo/blob/main/FAILURE_LOG.md" target="_blank" rel="noopener">failure log</a> with its cause and fix.</p>
     <div class="caught" id="caught"></div>
   </section>
+  <div id="promises-tail"></div>
+  <p class="next-link"><a href="#evolved" data-view-link="evolved">Next: how it evolved →</a></p>
   <footer class="foot">Simulation, synthetic data. Scores describe the simulated clinic, not a real one.</footer>
+</main>
+
+<!-- ============================================================ HOW IT EVOLVED -->
+<main id="view-evolved" class="view" hidden aria-label="How it evolved">
+  <div class="view-head">
+    <div class="eyebrow">4 · How it evolved</div>
+    <h1>How it evolved</h1>
+    <p class="lede">The big calls behind the design: the question, the options, what the evidence said, what was chosen, and what it cost. Several were made against the option that measured better, for a reason.</p>
+  </div>
+  <div class="decisions" id="decisions-log"></div>
+  <section class="card" aria-label="Recent catches">
+    <div class="row-between" style="align-items:center"><div class="h2" style="margin:0">What the tests caught</div><a href="#evals" data-view-link="evals" class="small">All of them, on the Evals screen →</a></div>
+    <div class="caught" id="caught-short"></div>
+  </section>
+  <footer class="foot">Simulation, synthetic data. Every decision is written up in SPEC.md and FAILURE_LOG.md.</footer>
 </main>
 
 <!-- ============================================================ RESULTS -->
 <main id="view-results" class="view" hidden aria-label="Results in this simulation">
   <div class="view-head">
-    <div class="eyebrow">Behind the scenes</div>
+    <div class="eyebrow">More detail</div>
     <h1>Results in this simulation <span class="tag k-model">Money and staff time are modeled</span></h1>
     <p class="lede">Each day is played twice with the same patients: once with the product, once without. These show how the parts relate in the simulation. They are not a forecast for a real clinic.</p>
   </div>
@@ -265,7 +287,7 @@
 <!-- ============================================================ TEST ACTORS -->
 <main id="view-actors" class="view" hidden aria-label="Test actors">
   <div class="view-head">
-    <div class="eyebrow">Behind the scenes</div>
+    <div class="eyebrow">More detail</div>
     <h1>Test actors</h1>
     <p class="lede">The simulated people who create each day. Each one is a persona prompt with habits, including mistakes on purpose. A fidelity check grades whether each one kept its habits, so the test stays realistic.</p>
   </div>
@@ -276,7 +298,7 @@
 <!-- ============================================================ RUN INSPECTOR -->
 <main id="view-inspect" class="view" hidden aria-label="Run inspector">
   <div class="view-head">
-    <div class="eyebrow">Behind the scenes</div>
+    <div class="eyebrow">More detail</div>
     <h1>Run inspector</h1>
     <p class="lede">The raw view for checking the work: every check for this day with its evidence, a timeline of what each patient was told against what happened, and the full logs. Click a failure to jump to that minute.</p>
   </div>

@@ -88,7 +88,7 @@ const shot = await send("Page.captureScreenshot", { format: "png" });
 (await import("node:fs")).writeFileSync(process.argv[3], Buffer.from(shot.result.data, "base64"));
 // Evals screen: a goal opens its eval card, and the card's example opens that moment in the inspector
 await js(`location.hash = "#evals"; true`); await sleep(1500);
-await js(`(() => { const b = [...document.querySelectorAll("#promises .goal")].find((x) => x.querySelector(".pill.bad")); b && b.click(); return true; })()`); await sleep(800);
+await js(`(() => { const b = [...document.querySelectorAll("#promises .acc")].find((x) => x.querySelector(".pill.bad")); b && b.click(); return true; })()`); await sleep(800);
 const card = await js(`document.querySelector(".evcard")?.innerText || ""`);
 await js(`document.querySelector(".evcard [data-open]")?.click(); true`); await sleep(2500);
 const landed = await js(`ui.view === "inspect" && document.getElementById("source").textContent.startsWith("Saved test day")`);

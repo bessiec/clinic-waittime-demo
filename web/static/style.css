@@ -513,3 +513,49 @@ body[data-view="clinic"] #demo-bar { display: inline-flex; }
 .tour-nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
 .tour-focus { outline: 3px solid var(--accent); outline-offset: 6px; border-radius: 24px; }
 @media (max-width: 760px) { .tour { right: 16px; bottom: 150px; } }
+
+/* Narrative nav (2026-11-30): numbered story tabs, then a "More" menu */
+.views .vnum { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; font-size: 11.5px; font-weight: 800; background: var(--line-2); margin-right: 4px; }
+.views a.on .vnum { background: var(--accent); color: var(--dark); }
+.more-menu { position: relative; }
+.more-menu summary { list-style: none; cursor: pointer; font-weight: 600; font-size: 14px; padding: 9px 14px; border-radius: 12px; border: 1px dashed var(--line-2); color: var(--muted); }
+.more-menu summary::-webkit-details-marker { display: none; }
+.more-menu summary::after { content: " ▾"; }
+.more-menu.on summary { color: var(--ink); border-style: solid; }
+.more-list { position: absolute; right: 0; top: calc(100% + 6px); z-index: 50; display: flex; flex-direction: column; gap: 4px; padding: 8px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-2); box-shadow: 0 10px 30px rgba(0,0,0,.25); min-width: 180px; }
+.more-list a { border: 0 !important; }
+.next-link { margin: 18px 0 0; font-weight: 700; } .next-link a { color: var(--accent); text-decoration: none; }
+body[data-view="evals"] .runbar, body[data-view="evolved"] .runbar, body[data-view="flow"] .runbar { display: none; }
+/* How it evolved: decision cards */
+.decisions { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 14px; margin-bottom: 18px; }
+.dcard { border: 1px solid var(--line-2); border-radius: 18px; padding: 18px; background: var(--surface); display: flex; flex-direction: column; gap: 10px; }
+.dcard h3 { margin: 0; font-size: 18px; }
+.dcard dl { display: grid; grid-template-columns: 92px 1fr; gap: 6px 12px; margin: 0; font-size: 14px; }
+.dcard dt { color: var(--muted); font-weight: 700; font-size: 12.5px; text-transform: uppercase; letter-spacing: .04em; padding-top: 2px; }
+.dcard dd { margin: 0; }
+.dcard .chose { background: var(--good-soft); color: var(--good-ink); border-radius: 10px; padding: 6px 10px; }
+
+/* Evals redesign: accuracy strips and checklists */
+.accs { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.acc { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(160px, 1fr) auto; gap: 16px; align-items: center; text-align: left; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.acc.open { border-color: var(--accent-line); }
+.acc .t { font-weight: 700; font-size: 15px; } .acc .s { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.strip { position: relative; height: 28px; }
+.strip .line { position: absolute; left: 0; right: 0; top: 13px; height: 2px; background: var(--line-2); border-radius: 2px; }
+.strip .goalmark { position: absolute; top: 2px; width: 2px; height: 24px; background: var(--ink); opacity: .75; transform: translateX(-1px); }
+.strip .dot { position: absolute; top: 7px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); border: 2px solid var(--surface); transform: translateX(-7px); }
+.strip .dot.bad { background: var(--crit-ink, #e5534b); }
+.strip .dot.held { background: transparent; border: 2px solid var(--accent); }
+.strip .dot.held.bad { border-color: var(--crit-ink, #e5534b); }
+.strip .dot.rep { background: var(--muted); }
+.acc .pill, .chk .pill { white-space: nowrap; }
+.pill.bad { background: var(--crit-soft); color: var(--crit-ink); }
+.chks { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 8px; margin-top: 14px; }
+.chk { display: grid; grid-template-columns: 22px 1fr; gap: 2px 8px; text-align: left; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--surface); color: var(--ink); font: inherit; cursor: pointer; }
+.chk .mark { grid-row: span 2; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 800; background: var(--good-soft); color: var(--good-ink); }
+.chk.bad .mark { background: var(--crit-soft); color: var(--crit-ink); }
+.chk .t { font-weight: 650; font-size: 14px; } .chk .s { font-size: 12px; color: var(--muted); }
+.chk.open { border-color: var(--accent-line); }
+.secline { display: flex; gap: 12px; align-items: center; margin: 22px 0 -6px; font-size: 20px; }
+.ev-head { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 16px; }
+@media (max-width: 760px) { .acc { grid-template-columns: 1fr; gap: 10px; } }

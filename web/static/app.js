@@ -149,7 +149,7 @@ async function suites() {
 }
 
 // ---------------------------------------------------------------- views
-const VIEWS = ["clinic", "flow", "evals", "results", "actors", "inspect"];
+const VIEWS = ["clinic", "flow", "evals", "evolved", "results", "actors", "inspect"];
 function showView(v, push = true) {
   if (v === "promises") v = "evals";   // old link
   if (!VIEWS.includes(v)) v = "clinic";
@@ -166,6 +166,8 @@ function showView(v, push = true) {
   if (push && location.hash !== "#" + v) history.replaceState(null, "", "#" + v);
   if (v === "flow") renderFlow();
   if (v === "evals") { renderPromises(); renderCaught(); }
+  if (v === "evolved") renderEvolved();
+  const more = document.querySelector(".more-menu"); if (more) { more.open = false; more.classList.toggle("on", ["actors", "results", "inspect"].includes(v)); }
   if (v === "actors") loadAgents(true);
   if (v === "inspect" && ui.tab === "suite") loadSuites();
   if (ui.last?.loaded) poll(true);
@@ -606,87 +608,116 @@ function renderFlow() {
 // ---------------------------------------------------------------- promises and goals
 function parseSeeds(score) { const m = /(\d+)\/(\d+) seeds/.exec(score || ""); return m ? [+m[1], +m[2]] : null; }
 function fmtVal(v, unit) { return v === null || v === undefined ? "–" : unit === "pct" ? Math.round(v * 100) + "%" : unit === "min" ? Math.round(v) + " min" : unit === "r" ? v.toFixed(2) : String(v); }
+// Evals, sorted by the question each part answers (redesign 2026-11-30). Same data as before:
+// every row still opens its card (five parts, a real example, trend, score per kind of day).
+const ACC = ["E1", "E2", "E3", "E4", "E5", "E6"];                       // how accurate is it?
+const TRICKY = ["X1", "X2", "X3", "X4", "X5", "X6", "X7", "X8", "X9", "X10", "E9"];   // tricky moments
+const HELPERS = ["E7", "E8"];                                            // AI helpers behaving
+const TESTING = ["F1", "E10", "E11"];                                    // checking the test itself
+// A miss is worded by its status: still open, or decided and explained.
+const MISS = { E4: "Missed on Kim’s day: open", E5: "Missed: kept as a finding", E6: "Missed: AI test still to run" };
+const ACC_NOTE = { up: "higher is better", down: "lower is better" };
+const MISS_KIND = { E4: "open", E5: "kept as a finding", E6: "waiting on the AI test" };
+function missSummary(ids) {   // "1 open, 1 kept as a finding, 1 waiting on the AI test"
+  const n = {}; ids.forEach((c) => { const k = MISS_KIND[c] || "open"; n[k] = (n[k] || 0) + 1; });
+  return Object.entries(n).map(([k, v]) => `${v} ${k}`).join(", ");
+}
 async function renderPromises() {
   $("toggle-ids").textContent = ui.showIds ? "Hide test IDs" : "Show test IDs";
   $("toggle-ids").setAttribute("aria-pressed", ui.showIds);
   const s = (await suites())[0];
-  if (!s) { $("promises").innerHTML = `<section class="card"><p class="muted">No saved test run yet. Run <code>python3 -m evals</code> to test every kind of day.</p></section>`; return; }
-  const days = new Set(s.checks.map((c) => c.scenario)).size;
-  $("prom-lede").textContent = `Every change is tested on ${days * s.seeds} simulated days: ${days} kinds of day, ${s.seeds} patient mixes of each. Safety promises must hold on every single day. Accuracy goals are targets we report honestly, including the ones not met yet.`;
+  if (!s) { $("promises").innerHTML = `<section class="card"><p class="muted">No saved test run yet. Run <code>python3 -m evals</code> to test every kind of day.</p></section>`; $("promises-tail").innerHTML = ""; return; }
+  if (!caught) { try { caught = await (await fetch("caught.json", { cache: "no-store" })).json(); } catch { caught = []; } }
+  const kinds = s.scenarios.length, days = kinds * s.seeds;
+  $("prom-lede").textContent = `How it was tested: ${kinds} kinds of day × ${s.seeds} patient mixes = ${days} test days, plus short runs for rare situations. Safety promises must hold on every single day. Goals are reported honestly, including the misses and what was decided about them.`;
   const id = (x) => (ui.showIds ? `<span class="idtag">${esc(x)}</span>` : "");
+  const of = (cid) => s.checks.filter((c) => c.id === cid);
+  const tuning = (rows) => rows.filter((c) => c.group === "tuning");
+  if (ui.card?.match) ui.card = { key: ui.card.match.id, scroll: true };   // opened from the clinic view
+  const cardFor = (key) => (ui.card?.key === key ? evalCard(key, of(key)) : "");
+
+  // 1. safety promises (unchanged)
   const gates = Object.keys(GATE_TEXT).map((g) => {
-    const rows = s.checks.filter((c) => c.id === g);
-    let kept = 0, total = 0; rows.forEach((r) => { const p = parseSeeds(r.score); if (p) { kept += p[0]; total += p[1]; } });
-    const ok = rows.every((r) => r.passed);
-    return { g, ok, kept, total };
+    const rows = of(g); let kept = 0, total = 0;
+    rows.forEach((r) => { const p = parseSeeds(r.score); if (p) { kept += p[0]; total += p[1]; } });
+    return { g, ok: rows.every((r) => r.passed), kept, total };
   });
   const allOk = gates.every((x) => x.ok);
   const gatesHtml = `<section class="card" aria-label="Safety promises">
-    <div class="row-between"><div style="display:flex;gap:12px;align-items:center"><span style="color:var(--good-ink)">${ICON.shield}</span><div><div class="h2" style="margin:0">Safety promises</div><div class="small muted">One miss on any day fails the whole build</div></div></div>
+    <div class="row-between"><div style="display:flex;gap:12px;align-items:center"><span class="secnum">1</span><div><div class="h2" style="margin:0">Safety promises</div><div class="small muted">One miss on any day fails the whole build</div></div></div>
     <span class="tag wrap ${allOk ? "k-ai" : ""}" style="${allOk ? "" : "background:var(--crit-soft);color:var(--crit-ink)"};font-size:14px;padding:8px 14px">${gates.filter((x) => x.ok).length} of ${gates.length} kept on every day, including held-back days</span></div>
     <div class="gates">${gates.map((x) => `<button type="button" class="gate${x.ok ? "" : " bad"}${ui.card?.key === x.g ? " open" : ""}" data-card="${x.g}" aria-expanded="${ui.card?.key === x.g}"><div class="row-between" style="align-items:center"><span class="mark">${x.ok ? ICON.check : ICON.bang}</span>${id(x.g)}</div>
       <div class="t">${esc(GATE_TEXT[x.g])}</div><div class="s mono">Kept on ${x.kept} of ${x.total} days</div></button>`).join("")}</div>
-    ${gates.some((x) => ui.card?.key === x.g) ? evalCard(ui.card.key, s.checks.filter((c) => c.id === ui.card.key)) : ""}</section>`;
+    ${gates.some((x) => ui.card?.key === x.g) ? cardFor(ui.card.key) : ""}</section>`;
 
-  // One row per goal for the kinds of day that met it (showing the weakest), and its own row for each day that missed.
-  const raw = s.checks.filter((c) => GOALS[c.id] && c.group === (ui.goalSet === "tuning" ? "tuning" : "hold-out"));
-  const rows = [];
-  for (const gid of Object.keys(GOALS)) {
-    const mine = raw.filter((c) => c.id === gid);
-    for (const want of [true, null]) {   // days that met it, then report-only days: one row each, showing the weakest
-      const grp = mine.filter((c) => c.passed === want && (want !== null || typeof c.value === "number"));
-      if (!grp.length) continue;
-      const worst = grp.reduce((a, b) => (GOALS[gid].dir === "down" ? (b.value > a.value ? b : a) : (b.value < a.value ? b : a)));
-      rows.push({ ...worst, days: grp.map((c) => scName(c.scenario)), scs: grp.map((c) => c.scenario), merged: grp.length > 1 });
-    }
-    mine.filter((c) => c.passed === false).forEach((c) => rows.push({ ...c, days: [scName(c.scenario)], scs: [c.scenario], merged: false }));
-  }
-  rows.forEach((r) => (r.key = `${r.id}|${r.scs.join(",")}`));
-  if (ui.card?.match) {   // opened from the clinic view: find the row for that check and kind of day
-    const r = rows.find((x) => x.id === ui.card.match.id && x.scs.includes(ui.card.match.sc));
-    ui.card = r ? { key: r.key, scroll: true } : null;
-  }
-  const goalRow = (c) => {
-    const g = GOALS[c.id];
-    const status = c.passed === null ? ["Reported only", "neutral"] : c.passed ? ["Met", "ok"] : ["Not met yet", "bad"];
-    let bar = "";
-    if (g.dir !== "exact" && typeof c.value === "number") {
-      const max = g.dir === "down" ? Math.max(g.unit === "pct" ? 0.3 : 30, c.value * 1.5, g.goal * 2) : 1;
-      const w = Math.min(100, (c.value / max) * 100), gp = Math.min(100, (g.goal / max) * 100);
-      bar = `<div class="bar"><div class="track"><div class="fill${c.passed === false ? " bad" : ""}" style="width:${w}%"></div><div class="tick" style="left:calc(${gp}% - 1px)" aria-hidden="true"></div></div>
-        <div class="bar-lbl mono"><span>${c.merged ? (g.dir === "down" ? "highest " : "lowest ") : ""}${fmtVal(c.value, g.unit)}</span><span>goal ${g.dir === "down" ? "at most " : ""}${fmtVal(g.goal, g.unit)}</span></div></div>`;
-    } else {
-      bar = `<div class="bar"><div class="track"><div class="fill${c.passed === false ? " bad" : ""}" style="width:${Math.round((c.value ?? 0) * 100)}%"></div></div><div class="bar-lbl mono"><span>${c.merged ? "every version of each day" : esc(c.score)}</span><span>goal: every day</span></div></div>`;
-    }
-    const open = ui.card?.key === c.key;
-    return `<button type="button" class="goal${open ? " open" : ""}" data-card="${esc(c.key)}" aria-expanded="${open}"><div class="what"><div class="t">${esc(g.t)}</div><div class="s">${esc(c.days.length > 3 ? `${c.days.length} kinds of day` : c.days.join(", "))}${ui.showIds ? ` · <b>${esc(c.id)}</b>` : ""}</div></div>${bar}
-      <span class="pill ${status[1] === "ok" ? "ok" : status[1] === "bad" ? "bad" : ""}">${status[1] === "ok" ? "✓ " : status[1] === "bad" ? "! " : ""}${status[0]}</span></button>
-      ${open ? evalCard(c.id, s.checks.filter((x) => x.id === c.id && c.scs.includes(x.scenario))) : ""}`;
+  // 2. how accurate is it? one row per goal; one dot per kind of day (hollow = held back)
+  const accRows = ACC.filter((cid) => of(cid).length).map((cid) => {
+    const g = GOALS[cid], rows = of(cid).filter((c) => typeof c.value === "number");
+    const tun = tuning(of(cid)).filter((c) => c.passed !== null);
+    const met = tun.length && tun.every((c) => c.passed);
+    const status = met ? ["Met", "ok"] : [MISS[cid] || "Missed: open", "bad"];
+    const max = g.dir === "down" ? Math.max(g.goal * 2, ...rows.map((c) => c.value * 1.1)) : (g.unit === "pct" ? 1 : Math.max(g.goal * 1.5, ...rows.map((c) => c.value)));
+    const pos = (v) => Math.max(0, Math.min(100, (v / max) * 100));
+    const dots = rows.map((c) => {
+      const bad = c.passed === false, held = c.group === "hold-out", rep = c.passed === null;
+      return `<span class="dot${bad ? " bad" : ""}${held ? " held" : ""}${rep ? " rep" : ""}" style="left:${pos(c.value)}%" title="${esc(scName(c.scenario))}${held ? " (held back)" : ""}: ${esc(fmtVal(c.value, g.unit))}${rep ? " (reported only)" : ""}"></span>`;
+    }).join("");
+    const worst = tun.length ? tun.reduce((a, b) => (g.dir === "down" ? (b.value > a.value ? b : a) : (b.value < a.value ? b : a))) : null;
+    const open = ui.card?.key === cid;
+    return `<button type="button" class="acc${open ? " open" : ""}" data-card="${cid}" aria-expanded="${open}">
+      <div class="what"><div class="t">${esc(g.t)}${id(cid)}</div><div class="s">${esc(ACC_NOTE[g.dir] || "")} · goal ${g.dir === "down" ? "at most " : "at least "}${esc(fmtVal(g.goal, g.unit))}${worst ? ` · weakest day ${esc(fmtVal(worst.value, g.unit))}` : ""}</div></div>
+      <div class="strip" aria-hidden="true"><div class="line"></div><div class="goalmark" style="left:${pos(g.goal)}%"></div>${dots}</div>
+      <span class="pill ${status[1]}">${status[1] === "ok" ? "✓ " : "! "}${esc(status[0])}</span></button>${open ? cardFor(cid) : ""}`;
+  });
+  const accMet = ACC.filter((cid) => { const t = tuning(of(cid)).filter((c) => c.passed !== null); return t.length && t.every((c) => c.passed); });
+  const accHtml = `<section class="card" aria-label="How accurate is it?">
+    <div class="row-between" style="align-items:center"><div style="display:flex;gap:12px;align-items:center"><span class="secnum">2</span><div><div class="h2" style="margin:0">How accurate is it?</div><div class="small muted">One row per goal. Each dot is a kind of day: teal met the goal, red missed it, gray is reported only, and hollow dots are days held back from tuning. The tall mark is the goal. Hover a dot for its day and score.</div></div></div></div>
+    <div class="accs">${accRows.join("")}</div></section>`;
+
+  // 3–4 and 6. yes/no checks as compact checklists
+  const checklist = (ids, num, title, sub) => {
+    const items = ids.filter((cid) => of(cid).length).map((cid) => {
+      const rows = of(cid), tun = tuning(rows);
+      let k = 0, n = 0; rows.forEach((r) => { const p = parseSeeds(r.score); if (p) { k += p[0]; n += p[1]; } });
+      const report = rows.every((r) => r.passed === null);
+      const ok = report ? null : tun.length ? tun.every((r) => r.passed !== false) : rows.every((r) => r.passed !== false);
+      const heldMiss = rows.some((r) => r.group === "hold-out" && r.passed === false);
+      const edge = rows.some((r) => /^edge run/.test(r.scenario));
+      const note = report ? "reported only" : edge ? "on its own short run" : n ? `held on ${k} of ${n} days` : "";
+      const open = ui.card?.key === cid;
+      return `<button type="button" class="chk${ok === false ? " bad" : ""}${open ? " open" : ""}" data-card="${cid}" aria-expanded="${open}">
+        <span class="mark">${ok === null ? "·" : ok ? "✓" : "!"}</span><span class="t">${esc(GOALS[cid]?.t || cid)}${id(cid)}</span>
+        <span class="s">${esc(note)}${heldMiss ? " · missed on a held-back day" : ""}</span></button>`;
+    }).join("");
+    const openId = ids.find((cid) => ui.card?.key === cid);
+    return `<section class="card" aria-label="${esc(title)}"><div style="display:flex;gap:12px;align-items:center"><span class="secnum">${num}</span><div><div class="h2" style="margin:0">${esc(title)}</div><div class="small muted">${esc(sub)}</div></div></div>
+      <div class="chks">${items}</div>${openId ? cardFor(openId) : ""}</section>`;
   };
-  const goalsHtml = `<section class="card" aria-label="Accuracy goals" style="display:flex;flex-direction:column;gap:16px">
-    <div class="row-between" style="align-items:center"><div style="display:flex;gap:12px;align-items:center">${ICON.target}<div><div class="h2" style="margin:0">Accuracy goals</div><div class="small muted">Scored across ${s.seeds} patient mixes of each kind of day. The line on each bar is the goal.</div></div></div>
-      <div class="seg-tabs" role="tablist" aria-label="Which days"><button role="tab" data-gset="tuning" class="${ui.goalSet === "tuning" ? "on" : ""}">Days we tuned on</button><button role="tab" data-gset="hold" class="${ui.goalSet === "hold" ? "on" : ""}">Days held back</button></div></div>
-    ${ui.goalSet === "hold" ? `<div class="callout info">${ICON.info}<div>Held-back days are never used to tune the product, so they show how it copes with something new. One of them (understaffed opening) was used for a fix after Milestone 2, so it is no longer a clean test and will be replaced.</div></div>` : ""}
-    <div class="goals">${rows.map(goalRow).join("")}</div>
-    <div class="small muted"></div></section>`;
-  const tuned = s.checks.filter((c) => c.group === "tuning" && GOALS[c.id] && c.passed !== null);
-  const gids = [...new Set(tuned.map((c) => c.id))];
-  const missed = gids.filter((g) => tuned.some((c) => c.id === g && c.passed === false));
+  const tricky = checklist(TRICKY, 3, "Does it handle tricky moments?", "Yes-or-no checks on every test day, plus short runs for rare situations. Click any one for how it’s tested.");
+  const helpers = checklist(HELPERS, 4, "Are the AI helpers behaving?", "Checked on every test day; the AI versions are graded on the recorded AI days.");
+  const testing = checklist(TESTING, 6, "Checking the test itself", "If the simulated people or the numbers were off, every score above would be too.");
+
+  // the summary: four numbers that answer "what held, what missed, what was decided"
+  const missed = ACC.filter((cid) => of(cid).length && !accMet.includes(cid));
   const headHtml = `<section class="card ev-head" aria-label="Summary">
-    <div><div class="big">${gates.filter((x) => x.ok).length} of ${gates.length}</div><div class="s">safety promises kept on all ${gates[0]?.total ?? 0} days</div></div>
-    <div><div class="big">${gids.length - missed.length} of ${gids.length}</div><div class="s">accuracy goals met on every day we tuned on</div></div>
-    <div><div class="big ${missed.length ? "bad" : ""}">${missed.length} not met yet</div><div class="s">${esc(missed.map((g) => GOALS[g].t).join("; ")) || "none"}. Shown in red below, with what’s planned.</div></div></section>`;
-  $("promises").innerHTML = headHtml + gatesHtml + goalsHtml + `<p class="small muted">From the test run on ${esc(runDate(s.suite_id))}. Every failure is written up in FAILURE_LOG.md with its cause and fix, including bugs found in the checks themselves.</p>`;
-  $("promises").querySelectorAll("[data-gset]").forEach((b) => (b.onclick = () => { ui.goalSet = b.dataset.gset; ui.card = null; renderPromises(); }));
-  $("promises").querySelectorAll("[data-card]").forEach((b) => (b.onclick = () => { ui.card = ui.card?.key === b.dataset.card ? null : { key: b.dataset.card }; renderPromises(); }));
-  $("promises").querySelectorAll("[data-open]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); openSaved(s.suite_id, JSON.parse(a.dataset.open)); }));
-  if (ui.card?.scroll) { ui.card.scroll = false; document.querySelector("#promises .evcard")?.scrollIntoView({ block: "center" }); }
+    <div><div class="big">${gates.filter((x) => x.ok).length} of ${gates.length}</div><div class="s">safety promises kept on all ${days} days</div></div>
+    <div><div class="big">${accMet.length} of ${ACC.filter((c) => of(c).length).length}</div><div class="s">accuracy goals met</div></div>
+    <div><div class="big ${missed.length ? "bad" : ""}">${missed.length} missed</div><div class="s">${esc(missSummary(missed)) || "none"}</div></div>
+    <div><div class="big">${caught.length}</div><div class="s">real problems caught and written up while building</div></div></section>`;
+
+  $("promises").innerHTML = headHtml + gatesHtml + accHtml + tricky + helpers +
+    `<p class="small muted">From the test run on ${esc(runDate(s.suite_id))}.</p>`;
+  $("promises-tail").innerHTML = testing;
+  for (const root of [$("promises"), $("promises-tail")]) {
+    root.querySelectorAll("[data-card]").forEach((b) => (b.onclick = () => { ui.card = ui.card?.key === b.dataset.card ? null : { key: b.dataset.card }; renderPromises(); }));
+    root.querySelectorAll("[data-open]").forEach((a) => (a.onclick = (e) => { e.preventDefault(); openSaved(s.suite_id, JSON.parse(a.dataset.open)); }));
+  }
+  if (ui.card?.scroll) { ui.card.scroll = false; document.querySelector("#view-evals .evcard")?.scrollIntoView({ block: "center" }); }
 }
 
 function bindEvcards(root) {
   root.querySelectorAll("[data-evcard]").forEach((a) => (a.onclick = (e) => {
     e.preventDefault(); const req = JSON.parse(a.dataset.evcard);
-    if (req.match) { const c0 = (ui.suites?.[0]?.checks || []).find((x) => x.id === req.match.id && x.scenario === req.match.sc); if (c0) ui.goalSet = c0.group === "hold-out" ? "hold" : "tuning"; }
     ui.card = { ...req, scroll: true }; showView("evals"); window.scrollTo({ top: 0 });
   }));
 }
@@ -735,13 +766,25 @@ async function openSaved(suite, r) {
   await control({ action: "open_saved", suite, scenario: r.scenario, seed: r.seed });
   showTab("live"); goTo({ t: r.t ?? null, pid: r.pid ?? null });
 }
-let caught = null;
+var caught = null;
 async function renderCaught() {
   if (!caught) { try { caught = await (await fetch("caught.json", { cache: "no-store" })).json(); } catch { caught = []; } }
-  $("caught").innerHTML = caught.map((c) => `<article class="caught-item">
+  $("caught").innerHTML = caughtHtml(caught);
+}
+function caughtHtml(list) {
+  return [...list].sort((a, b) => b.date.localeCompare(a.date)).map((c) => `<article class="caught-item">
     <div class="row-between" style="align-items:center;gap:8px"><span class="small muted mono">${esc(shortDate(c.date.replace(/-/g, "")))} · ${esc(c.check)}</span>
       <span class="pill ${c.status === "open" ? "bad" : "ok"}">${c.status === "open" ? "Still open" : "Fixed"}</span></div>
     <h3>${esc(c.title)}</h3><p>${esc(c.what)}</p><p class="fix"><b>${c.status === "open" ? "Next:" : "Fix:"}</b> ${esc(c.fix.replace(/^Planned: /, ""))}</p></article>`).join("");
+}
+var decisions = null;
+async function renderEvolved() {
+  if (!decisions) { try { decisions = await (await fetch("decisions.json", { cache: "no-store" })).json(); } catch { decisions = []; } }
+  if (!caught) { try { caught = await (await fetch("caught.json", { cache: "no-store" })).json(); } catch { caught = []; } }
+  $("decisions-log").innerHTML = decisions.map((d) => `<article class="dcard"><div class="small muted mono">${esc(d.date)}</div><h3>${esc(d.title)}</h3>
+    <dl><dt>Question</dt><dd>${esc(d.question)}</dd><dt>Options</dt><dd>${esc(d.options)}</dd><dt>Evidence</dt><dd>${esc(d.evidence)}</dd>
+      <dt>Chose</dt><dd class="chose">${esc(d.chose)}</dd><dt>Cost</dt><dd>${esc(d.cost)}</dd></dl></article>`).join("");
+  $("caught-short").innerHTML = caughtHtml([...caught].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 3));
 }
 
 // ---------------------------------------------------------------- run inspector
