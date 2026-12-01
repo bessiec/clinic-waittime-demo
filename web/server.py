@@ -374,6 +374,12 @@ class Handler(BaseHTTPRequestHandler):
                     now = s.now()
                     at = int(q["at"]) if q.get("at") not in (None, "") else now
                     return self._send(200, panes.patient_log(s.store, q["pid"], min(at, now) if now is not None else -1))
+            if u.path == "/api/stops":
+                with s.lock:
+                    if s.store is None:
+                        return self._send(404, {"error": "no run loaded"})
+                    from . import tour
+                    return self._send(200, {"stops": tour.stops(s.store, s.cfg), "done": s.done()})
             if u.path == "/api/texts":
                 return self._send(200, fixed_texts())
             if u.path == "/api/suites":

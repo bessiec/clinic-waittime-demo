@@ -502,3 +502,14 @@ body[data-view="clinic"] #demo-bar { display: inline-flex; }
 .wcard b { font-size: 14.5px; }
 .wcard .says { font-size: 13.5px; background: var(--surface-2, var(--bg)); border-radius: 12px 12px 12px 4px; padding: 9px 12px; }
 .wcard .why { font-size: 12.5px; color: var(--muted); }
+
+/* Guided path card: stays on screen above the play bar while the page scrolls to each stop */
+.tour { position: fixed; right: 24px; bottom: 120px; width: min(380px, calc(100% - 32px)); z-index: 40;
+        display: flex; flex-direction: column; gap: 8px; box-shadow: 0 12px 40px rgba(0,0,0,.25); }
+.tour[hidden] { display: none; }
+.tour h3 { margin: 0; font-size: 18px; }
+.tour p { margin: 0; font-size: 14.5px; line-height: 1.45; }
+.tour-top { display: flex; justify-content: space-between; align-items: center; }
+.tour-nav { display: flex; justify-content: space-between; gap: 8px; margin-top: 4px; }
+.tour-focus { outline: 3px solid var(--accent); outline-offset: 6px; border-radius: 24px; }
+@media (max-width: 760px) { .tour { right: 16px; bottom: 150px; } }

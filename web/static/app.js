@@ -200,13 +200,52 @@ $("play").onclick = () => control({ action: ui.last?.control?.running ? "pause" 
 $("step").onclick = () => { ui.at = null; control({ action: "step" }); };
 $("toend").onclick = () => { ui.at = null; control({ action: "to_end" }); };
 $("replay").onclick = () => { ui.at = null; control({ action: "replay" }); };
-$("demo").onclick = $("demo-bar").onclick = async () => {   // load the recording from opening time and play it straight away
-  ui.at = null; ui.selected = null; ui.focusT = null; ui.demoStarted = true;
+$("demo").onclick = $("demo-bar").onclick = startTour;
+// The guided path: load the day, run it to the end, then step through a few stops found by
+// plain rules in the day's own logs (web/tour.py). Until the AI day is re-recorded, the same
+// day (Kim, patient mix 42) runs with rule-based people instead.
+async function startTour() {
+  ui.at = null; ui.selected = null; ui.focusT = null; ui.demoStarted = true; ui.tourNote = "";
   showView("clinic");
-  document.querySelector(".hero").scrollIntoView({ block: "start", behavior: "smooth" });
   await control({ action: "start_demo" });
-  if (!$("err").textContent) control({ action: "play" });
-};
+  if ($("err").textContent) {
+    $("err").textContent = "";
+    ui.tourNote = "This is the rule-based version of the recorded day; the AI recording is being redone.";
+    await control({ action: "start", scenario: "kim_goes_quiet", seed: 42, approver: "persona" });
+  }
+  await control({ action: "to_end" });
+  try { ui.tour = { stops: (await api("/api/stops")).stops, i: 0 }; } catch (e) { $("err").textContent = e.message; return; }
+  showStop();
+}
+function showStop() {
+  const T = ui.tour; if (!T) return;
+  const st = T.stops[T.i], n = T.stops.length;
+  if (st.t !== null) {
+    if (ui.last?.control?.running) control({ action: "pause" });
+    ui.at = st.t; ui.focusT = st.t; if (st.pid) ui.pid = st.pid;
+    poll(true);
+  }
+  document.querySelectorAll(".tour-focus").forEach((e) => e.classList.remove("tour-focus"));
+  const target = st.focus === "desk" ? document.querySelector(".desk-col") : document.querySelector(".hero-phone");
+  if (st.focus !== "evals") { target.classList.add("tour-focus"); target.scrollIntoView({ block: "center", behavior: "smooth" }); }
+  const el = $("tour"); el.hidden = false;
+  el.innerHTML = `<div class="tour-top"><span class="small muted">Stop ${T.i + 1} of ${n}${st.time ? " · " + esc(st.time) : ""}</span>
+      <button type="button" class="btn small ghost" id="tour-close" aria-label="End the guided path">✕</button></div>
+    <h3>${esc(st.title)}</h3><p>${esc(st.body)}</p>
+    <div><span class="tag k-${esc(st.kind)}">${esc(st.actor)}</span></div>
+    ${ui.tourNote && T.i === 0 ? `<p class="small muted">${esc(ui.tourNote)}</p>` : ""}
+    <div class="tour-nav"><button type="button" class="btn" id="tour-back" ${T.i === 0 ? "disabled" : ""}>← Back</button>
+      ${st.focus === "evals" ? `<button type="button" class="btn primary" id="tour-evals">Open the Evals screen</button>`
+        : `<button type="button" class="btn primary" id="tour-next">Next →</button>`}</div>`;
+  $("tour-close").onclick = endTour;
+  $("tour-back").onclick = () => { T.i = Math.max(0, T.i - 1); showStop(); };
+  if ($("tour-next")) $("tour-next").onclick = () => { T.i = Math.min(n - 1, T.i + 1); showStop(); };
+  if ($("tour-evals")) $("tour-evals").onclick = () => { endTour(); showView("evals"); window.scrollTo({ top: 0 }); };
+}
+function endTour() {
+  ui.tour = null; $("tour").hidden = true;
+  document.querySelectorAll(".tour-focus").forEach((e) => e.classList.remove("tour-focus"));
+}
 // "Try a different day": open the setup panel under the demo and bring it into view.
 function openSetup() { showView("clinic"); $("setup").open = true; $("setup").scrollIntoView({ block: "center", behavior: "smooth" }); }
 $("scenario").onchange = $("approver").onchange = showRunHints;
