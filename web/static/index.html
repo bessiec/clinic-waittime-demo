@@ -34,7 +34,7 @@
 <section class="runbar card" aria-label="Playback">
   <div class="runbar-row playbar">
     <div class="runbar-play" role="toolbar" aria-label="Playback">
-      <button id="demo-bar" class="btn primary" type="button">▶ Watch the demo</button>
+      <button id="demo-bar" class="btn primary" type="button">▶ Watch a day play out</button>
       <button id="play" class="btn" disabled>Play</button>
       <button id="step" class="btn" disabled title="Advance one simulated minute">Step</button>
       <button id="toend" class="btn" disabled title="Play the rest of the day instantly">To end</button>
@@ -72,22 +72,22 @@
           </div>
         </div>
       </div>
-      <p class="note">The page text is shown word for word as the safety rules produced it. What you see is what the checks grade.</p>
+      <p class="note">This wait page is the same for every patient. “Viewing as” switches whose texts and taps you see below it.</p>
     </section>
 
     <div class="hero-text">
-      <div class="eyebrow">A working prototype</div>
-      <h1>Honest wait times for walk-in clinics</h1>
-      <p class="lede">Patients see a range, never a single number. When the front desk falls behind, the page says “please call” instead of guessing.</p>
-      <ul class="ticks">
-        <li>A range, with “updated X min ago” on every view</li>
-        <li>“Please call the clinic” when the data isn’t reliable</li>
-        <li>A person approves anything that moves someone in line</li>
-      </ul>
-      <div class="hero-cta">
-        <button id="demo" class="btn primary big">▶ Watch the demo</button>
+      <div class="eyebrow">A product prototype, tested in simulation</div>
+      <h1>A friendly wait time for patients, and a friendly path when something goes wrong</h1>
+      <p class="lede">A walk-in clinic’s wait-time page and texts. Simulated staff and patients play out whole afternoons; AI helpers work behind the scenes, each with one job and a limit; automated checks grade every promise.</p>
+      <div class="cast" aria-label="Who is in the story">
+        <div><span class="tag k-sim">Simulated people</span> Kim and three other receptionists, and patients like Rosa, Tom and Maria, each with real-life habits.</div>
+        <div><span class="tag k-ai">AI helpers</span> Check the desk’s records, answer patient texts, draft messages for staff to approve, suggest wider ranges.</div>
+        <div><span class="tag k-rule">Fixed rules</span> Anything safety-critical: the emergency reply, when to say “please call”.</div>
       </div>
-      <p class="small muted">About 4 minutes: a recorded afternoon where AI plays the front desk and the patients. Free; it replays a recording.</p>
+      <div class="hero-cta">
+        <button id="demo" class="btn primary big">▶ Watch a day play out</button>
+      </div>
+      <p class="small muted">About 4 minutes: one recorded afternoon. <a href="#evals" data-view-link="evals">Tested on 140 simulated days. See what we decided and why →</a></p>
       <details class="setup card" id="setup">
         <summary><b>Try a different day</b> <span class="small muted">· pick the kind of day and the crowd, and decide approvals yourself</span></summary>
         <div class="setup-body">
@@ -132,12 +132,18 @@
     </div>
   </section>
 
+  <!-- when something goes wrong: what the patient sees -->
+  <section class="wrong" aria-label="When something goes wrong">
+    <div class="sec-head"><div><h2>When something goes wrong, what the patient sees</h2><p class="small muted">Word for word what the product sends. Only the delay text can be drafted by an AI helper, and the desk approves it first.</p></div></div>
+    <div class="wrong-grid" id="wrong-grid"></div>
+  </section>
+
   <!-- 3: the demo -->
   <section class="demo-sec" id="demo-sec" aria-label="The demo">
     <div class="sec-head"><span class="secnum">1</span><div><h2>Minute by minute</h2><p class="small muted">What’s happening at this minute, and what the front desk sees. The play bar stays at the bottom of the screen.</p></div></div>
     <article class="caption" aria-live="polite">
       <div class="cap-time mono"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="cap-time">Not started</span></div>
-      <div class="cap-text"><h3 id="cap-title">Press “Watch the demo” to start</h3>
+      <div class="cap-text"><h3 id="cap-title">Press “Watch a day play out” to start</h3>
       <p id="cap-body">A recorded afternoon at a small clinic, from opening to close.</p></div>
     </article>
     <div class="stage">
@@ -183,14 +189,8 @@
     </div>
   </section>
 
-  <!-- 5: what this is for -->
-  <section class="purpose" aria-label="What this is for">
-    <div class="sec-head"><span class="secnum">3</span><div><h2>What this is for</h2><p class="small muted">A prototype of a product a community clinic could run, tested before any real patient sees it.</p></div></div>
-    <div class="purpose-grid">
-      <div class="pcard"><b>For patients</b><p>Know roughly how long the wait is before coming in or while waiting, by web page or text, in English or Spanish.</p></div>
-      <div class="pcard"><b>For front desk staff</b><p>Built to cut down on “how long?” questions. One tap when a visit runs long; approve or reject suggestions with a one-line reason.</p></div>
-      <div class="pcard"><b>For clinic leaders</b><p>Built to keep people from leaving before they’re seen, at a modeled cost of cents a day, with every number traced to the record.</p></div>
-    </div>
+  <!-- 5: limits -->
+  <section class="purpose" aria-label="What this demo can't show">
     <div class="limits">
       <div><h3>What this demo shows, and what it can’t</h3><p>It shows how the product behaves when the people feeding it are imperfect: staff who fall behind, patients who arrive late or text about something urgent.</p></div>
       <ul><li>No real clinic, staff member or patient has used it yet.</li><li>Every person and visit is synthetic; costs and staff time are modeled.</li><li>No triage or medical advice anywhere.</li><li><a href="https://github.com/bessiec/clinic-waittime-demo" target="_blank" rel="noopener">Read how it’s built on GitHub</a></li></ul>

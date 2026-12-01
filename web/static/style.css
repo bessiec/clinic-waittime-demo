@@ -492,3 +492,13 @@ body[data-view="clinic"] #demo-bar { display: inline-flex; }
 .imhere-btn { flex: none; border: 1px solid var(--line-2); border-radius: 999px; padding: 6px 14px; font-weight: 600; font-size: 13.5px; background: var(--surface); }
 .imhere-btn.done { background: var(--good-soft); border-color: var(--accent-line); color: var(--good-ink); }
 .flag.ai { background: var(--surface); border-color: var(--line-2); color: inherit; }
+
+/* Clarity pass (2026-11-30): cast line and "when something goes wrong" cards */
+.cast { display: flex; flex-direction: column; gap: 8px; margin: 0 0 18px; font-size: 14.5px; color: var(--ink-2, var(--ink)); max-width: 60ch; }
+.cast .tag { margin-right: 6px; }
+.wrong { margin: 28px 0 8px; }
+.wrong-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; }
+.wcard { border: 1px solid var(--line-2); border-radius: 16px; padding: 14px 16px; background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+.wcard b { font-size: 14.5px; }
+.wcard .says { font-size: 13.5px; background: var(--surface-2, var(--bg)); border-radius: 12px 12px 12px 4px; padding: 9px 12px; }
+.wcard .why { font-size: 12.5px; color: var(--muted); }

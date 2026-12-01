@@ -333,6 +333,17 @@ def suites_summary(limit=6):
     return out
 
 
+def fixed_texts():
+    """What a patient sees when something goes wrong, from the same constants the product sends,
+    so the first screen can't drift from the real wording."""
+    from clinic.guardrails import SAFE_FALLBACK, CLOSED
+    from clinic.urgent import URGENT_TEXT
+    from clinic.texting import UNSUPPORTED
+    from clinic.proposals import DELAY_MESSAGE
+    return {lang: {"stale": SAFE_FALLBACK[lang], "urgent": URGENT_TEXT[lang], "closed": CLOSED[lang],
+                   "language": UNSUPPORTED[lang], "behind": DELAY_MESSAGE[lang]} for lang in ("en", "es")}
+
+
 class Handler(BaseHTTPRequestHandler):
     session: Session = None
 
@@ -363,6 +374,8 @@ class Handler(BaseHTTPRequestHandler):
                     now = s.now()
                     at = int(q["at"]) if q.get("at") not in (None, "") else now
                     return self._send(200, panes.patient_log(s.store, q["pid"], min(at, now) if now is not None else -1))
+            if u.path == "/api/texts":
+                return self._send(200, fixed_texts())
             if u.path == "/api/suites":
                 return self._send(200, suites_summary())
             if u.path == "/api/agents":

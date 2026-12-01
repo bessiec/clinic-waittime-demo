@@ -240,7 +240,7 @@ function renderControl(s) {
   $("play").textContent = c && c.running ? "Pause" : "Play";
   // One main button at a time: during the demo it's "Watch the demo" / "Start over"; in your own simulation it's Play.
   $("play").classList.toggle("primary", !!c && c.mode === "live" && !c.running && !c.done && !c.source.demo);
-  $("demo-bar").textContent = c && c.source.demo && ui.demoStarted ? "↺ Start over" : "▶ Watch the demo";
+  $("demo-bar").textContent = c && c.source.demo && ui.demoStarted ? "↺ Start over" : "▶ Watch a day play out";
   $("step").disabled = $("toend").disabled = !c || c.mode !== "live" || c.done;
   $("replay").disabled = !c || c.mode !== "live";
   document.querySelectorAll("#speeds button").forEach((b) => b.classList.toggle("on", b.dataset.speed === s.meta.speed));
@@ -900,7 +900,7 @@ async function loadAgents() {
       <pre class="prompt">${esc(open.prompt)}</pre>
       ${open.recent.length ? `<h4>Latest decisions in this day</h4>${open.recent.map((c) => `<details><summary>${esc(c.time)} · ${esc(c.role)} ${c.ok ? "" : `<span class="pill bad">fell back: ${esc(c.error || "invalid")}</span>`}</summary>
         <p class="small muted">What it saw</p><pre class="prompt">${esc(c.prompt)}</pre><p class="small muted">What it decided</p><pre class="prompt">${esc(c.reply || "")}</pre></details>`).join("")}`
-        : `<p class="small muted">${a.llm ? "No decisions yet at this minute." : "This day uses rule-based people, so there are no AI decisions to show. Press “Watch the demo” (step 1) to see the AI agents."}</p>`}
+        : `<p class="small muted">${a.llm ? "No decisions yet at this minute." : "This day uses rule-based people, so there are no AI decisions to show. Press “Watch a day play out” to see the AI agents."}</p>`}
     </section>` : "";
   $("agents").innerHTML = `<section class="card"><p style="margin:0"><strong>Who plays the people in this day:</strong> ${esc(a.mode)}${a.llm ? ` · model: ${esc(a.model)} through Claude Code on a subscription ($0 billed)` : ""}.</p>
     <p class="small muted" style="margin:6px 0 0">The product (estimator, safety rules, texts) is plain code and never shares a prompt or an AI call with the test actors. Click a persona to read its prompt and what it decided.</p></section>
@@ -946,3 +946,21 @@ async function poll(now) {
 renderLegend();
 showView(location.hash.slice(1) || "clinic", false);
 poll(true);
+
+// ---------------------------------------------------------------- when something goes wrong (first screen)
+const WRONG = {
+  en: [["stale", "The desk’s data is too old", "Instead of guessing, the page asks patients to call."],
+       ["urgent", "A text mentions urgent symptoms", "A fixed reply, and a staff member is alerted. No AI involved."],
+       ["closed", "The clinic has closed", "New patients are told it’s closed; people already checked in are reassured."],
+       ["language", "A text in another language", "One reply in English and Spanish, with the emergency line in both."],
+       ["behind", "The schedule is running behind", "Booked patients get a heads-up. On AI days an AI helper drafts it; the desk approves it before it goes out."]],
+  es: null };
+let fixedTexts = null;
+async function renderWrong() {
+  try { fixedTexts = fixedTexts || await (await fetch("/api/texts")).json(); } catch (e) { return; }
+  const T = fixedTexts[ui.lang] || fixedTexts.en;
+  $("wrong-grid").innerHTML = WRONG.en.map(([k, title, why]) =>
+    `<div class="wcard"><b>${esc(title)}</b><div class="says">${esc(T[k])}</div><div class="why">${esc(why)}</div></div>`).join("");
+}
+renderWrong();
+document.querySelectorAll("[data-lang]").forEach((b) => b.addEventListener("click", () => setTimeout(renderWrong, 0)));
