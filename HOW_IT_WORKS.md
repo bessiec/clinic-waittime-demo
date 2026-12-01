@@ -167,3 +167,4 @@ These checks grade the actors, not the product: did Kim really go quiet in a cro
 
 ## Demo run (`evals/demo_run.py`, `demo/`)
 `python3 -m evals.demo_run` records one day (Kim goes quiet, seed 42) with live AI agents; `--replay` replays the saved replies and grades the day without calling a model. The recording is kept in git so anyone can replay it, and the web UI's "Watch the demo" button (step 1) plays it minute by minute for free. One run is an example, not a rate.
+Re-recorded on 2026-11-30 with the product AI agents (data-quality, patient text, exception) and the E7 judge: every AI draft and reply passed its code checks, and the guided path shows the AI helpers at Rosa's and Ana's stops.

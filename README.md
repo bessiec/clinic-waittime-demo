@@ -1,52 +1,63 @@
 # Clinic Wait Time Demo
 
-A working prototype of a wait-time page for a small walk-in clinic, built to show three things together:
+**A friendly wait time for patients, and a friendly path when something goes wrong.**
 
-- **A real wait-time estimate.** Patients see a range ("about 25–50 min", never a single number) with "updated X min ago". When the front desk's data is stale or unreliable, the page says "please call the clinic" instead of guessing.
-- **AI agents with clear limits.** AI plays the front desk staff and patients so the product can be tested against realistic behavior. AI product agents (coming next) flag bad data, answer patient texts and draft messages, each with a fixed level of autonomy.
-- **Evals.** Every promise the product makes is an automated check, run on 140 simulated afternoons. Safety promises must hold on every single day; accuracy goals are reported honestly, including the ones not met yet.
+A product prototype for a small walk-in clinic's wait-time page and texts, tested in a simulated clinic before any real patient sees it. Simulated receptionists and patients with real-life habits play out whole afternoons, AI helpers work behind the scenes with hard limits, and automated checks (evals) grade every promise the product makes.
 
-**Everything here is a simulation with synthetic data.** No real patients, phone numbers or text messages, and no medical advice or triage anywhere.
+It's a portfolio piece and a learning exercise from [a Claude Academy course](https://anthropic.skilljar.com/ai-fluency-for-builders). **Everything is simulated with synthetic data:** no real patients, phone numbers or texts, and no medical advice or triage anywhere.
 
-## Try it
+## The product thinking in four points
 
-Needs Python 3 (built and tested on 3.14). No packages to install.
+1. **The risk is the people feeding it, not the math.** Wait-time tools break when a busy front desk falls behind. So the page shows an honest range ("about 25–50 min", never one number) with when it was last updated, and says "please call the clinic" when the desk's records are too old or incomplete to trust.
+2. **Different patients need different answers, and everyone has to be able to read them.** Walk-ins see a range; booked patients see how far behind the schedule is. The answer fits a small phone screen, at about a 6th-grade reading level, in English and Spanish.
+3. **Trust over precision.** The failure that matters most is false reassurance: telling someone a wait that turns out too short. No triage, never anything that discourages urgent care, and a person approves anything that moves someone in line.
+4. **Test it in a simulated clinic first.** Something like a digital twin of a clinic afternoon: AI-played staff and patients who make realistic mistakes, and evals run on 140 simulated afternoons, to find failures cheaply and safely before an alpha with real users.
+
+## Watch it (about 4 minutes)
+
+Needs Python 3 (built on 3.14). Nothing to install.
 
 ```sh
 python3 -m web
 ```
 
-Open http://127.0.0.1:8000 and press **Watch the demo**. It plays a recorded afternoon where AI plays Kim, a receptionist who stops updating the system when swamped, and the patients. The recording replays for free with no AI calls. Then try **Run your own simulation** with a different kind of day or patient mix.
+Open http://127.0.0.1:8000 and press **Watch a day play out**. A short guided path walks through one recorded afternoon: a normal minute, the receptionist falling behind and the page saying "please call", an urgent text getting the fixed emergency reply, a Spanish-speaking patient, and a late patient whose suggestion the desk must approve. The recording replays for free, with no AI calls.
 
-## What you'll see
+Three screens tell the story:
 
-- **Clinic view:** the patient's phone, the front desk's screen and a plain-language caption of what's happening and why, minute by minute.
-- **How it connects:** each part of the system, whether it's AI or plain code, and what it's allowed to do.
-- **Evals:** the five safety promises and the accuracy goals from the latest test run. Click any one to see how it's tested, a real example you can open at that minute, and its score over time. Below that, "What the evals caught": real problems found while building this.
-- **Results:** wait accuracy, patient walk-aways, a simulated satisfaction survey and modeled costs.
-- **Test actors:** the AI personas' prompts and whether they behaved like their descriptions.
-- **Run inspector** (from the Evals screen): every patient's timeline and the full logs for one day.
+- **The clinic:** the patient's phone, the front desk, and what the patient sees when something goes wrong.
+- **How it works:** what's AI and what's plain code, how much each part may do on its own, and the big decisions behind the design, with what each one cost.
+- **Evals:** the safety promises (kept on all 140 days), the accuracy goals (including the misses and what was decided about each), whether it helped, and the real bugs the tests caught.
 
-## Run the evals
+Under **More**: the simulated people (test actors) and a run inspector with the raw logs for any day.
+
+## What held, and what didn't
+
+**Held on all 140 simulated afternoons:**
+
+- all five safety promises, including the fixed emergency reply, no wait time from stale data, and no one moved in line without approval;
+- the range covered the real wait 84% of the time (goal: 80%);
+- someone was told a wait that turned out much too short only 3% of the time (goal: 5% or less).
+
+**Still short of the goal,** shown on the Evals screen rather than hidden:
+
+- **Beating a receptionist's single guess.** A receptionist counting the room often lands closer than the middle of the product's range. That's expected: the product gives a range on purpose, and in a simulated clinic with steady visits a headcount is hard to beat. It's kept as a finding instead of lowering the bar.
+- **Knowing exactly when to stop showing a time** on the hardest day, when the receptionist goes quiet during a rush. It's right most of the time, but not yet 9 times in 10.
+- **Catching every bad entry planted in the desk's records.** Most are caught. Spotting someone checked in who isn't actually there takes judgment, which is a job for an AI helper.
+
+It shows how the product behaves when the people feeding it are imperfect. It can't show how accurate it would be in a real clinic: visit lengths and arrivals follow published averages, not one clinic's records, and money figures are modeled. No front-desk worker, clinician or patient has used it yet. That's what an alpha with real users is for.
+
+## For developers
 
 ```sh
 python3 -m evals            # 7 kinds of day x 20 patient mixes, about a minute
-python3 -m evals --quick    # one patient mix per kind of day
+python3 -m evals --quick    # a quick check
 python3 -m web --selftest   # checks every screen through the web API
+python3 -m evals.demo_run   # record the AI day again (uses the Claude Code CLI)
 ```
 
-Every run starts from a fixed number, so the same day replays exactly and any failure can be reproduced.
+- **Safety-critical parts are plain code:** the wait estimate, the safety rules on every message, and the urgent-symptom check with its fixed reply.
+- **AI helpers can only flag, suggest or answer inside checks written in code.** Simulated people and product AI helpers never share a prompt or an AI call, so the demo isn't grading its own homework.
+- Every run starts from a fixed number, so any day replays exactly. Python standard library, SQLite and plain JavaScript. Thresholds live in [config/thresholds.toml](config/thresholds.toml).
 
-## How it's built
-
-- **Safety-critical parts are plain code, not AI:** the wait estimate, the safety rules on every message, and the urgent-symptom check. An urgent message ("chest pain") always gets the same pre-approved reply pointing to emergency care; no AI writes or changes it.
-- **No one's place in line changes without a logged staff approval.**
-- **AI test actors and AI product agents are kept separate,** with their own prompts and model calls, so the product is never graded by the same AI that runs it.
-- Python standard library, SQLite and plain JavaScript. All thresholds live in [config/thresholds.toml](config/thresholds.toml).
-
-More detail: [SPEC.md](SPEC.md) (what's being built and the full list of evals), [HOW_IT_WORKS.md](HOW_IT_WORKS.md) (each component in a few sentences), [FAILURE_LOG.md](FAILURE_LOG.md) (every problem the evals caught and how it was fixed).
-
-## Status
-
-Built: the simulated clinic, wait estimate and safety rules, the eval suite, the screens, and AI test actors.
-Next: AI product agents.
+More: [SPEC.md](SPEC.md) (the build spec and every eval), [HOW_IT_WORKS.md](HOW_IT_WORKS.md) (each part in a few sentences), [FAILURE_LOG.md](FAILURE_LOG.md) (every problem the tests caught, and the fix).

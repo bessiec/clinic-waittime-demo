@@ -34,7 +34,8 @@ def stops(store, cfg):
             "It’s a range because one number would be wrong most of the time.", f"{desk} · simulated receptionist", "sim")
 
     # 2. the desk's data goes stale -> "please call"
-    v = st.one("SELECT t,reason FROM views WHERE status='declined' AND reason LIKE 'data %' AND t>=? ORDER BY t LIMIT 1", (open_t + 5,))
+    q = "SELECT t,reason FROM views WHERE status='declined' AND reason LIKE 'data %' AND t>=? ORDER BY t LIMIT 1"
+    v = st.one(q, (open_t + 45,)) or st.one(q, (open_t + 5,))   # a real quiet stretch, not the wait for the first entries
     if v:
         add("stale", v["t"], f"{desk} falls behind",
             f"{desk} hasn’t entered anything for a while, so the page stops guessing and asks patients to call. "

@@ -367,3 +367,9 @@ nothing else moved meaningfully.
 **Open · E6 · someone checked in who isn't there.** The fixed rules miss 7 of 10 such plants within 30 min; caught
 84% vs the 90% bar. A missing "I'm here" tap can't tell, since 1 in 5 real patients don't tap. This is where the
 AI data-quality agent is meant to help; it is graded when the planted day is part of the recorded AI run.
+
+## 2026-11-30 — Clarity pass and the final AI recording
+
+**2026-11-30 · found by hand · decision cards showed raw log lines.** During the simplification walkthrough, How it works showed the run inspector's decision log ("3:05 PM guardrail: declined…") where the new decision cards should be. Cause: the new section reused an element id the inspector writes into, and a new function reused the inspector's function name. Fix: both renamed. Neither the self-test nor the click test looked at that section, so it was found by looking.
+
+**2026-11-30 · demo re-recorded.** Kim goes quiet, seed 42, with the product AI agents: 157 test-actor calls, 33 product-agent calls, 1 judge call, all valid, $0 billed (14 min). G1–G5 pass; E7 1/1 (Opus judge passed Rosa's reply); E8 79/79; every persona as written. E4 on this day: 99% / 71%, below the bar as expected. Replay is exact.
