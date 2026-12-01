@@ -228,4 +228,5 @@ class Store:
         return n
 
     def proposed_pids(self):
-        return {r["pid"] for r in self.rows("SELECT pid FROM proposals")}
+        """(pid, action) for every proposal so far: each kind is proposed once per patient."""
+        return {(r["pid"], r["action"]) for r in self.rows("SELECT pid, action FROM proposals")}

@@ -1,8 +1,9 @@
 """Exception agent (SPEC: draft messages for late patients, queue changes and
 rescheduling; proposes, staff approves).
 
-When something needs it is decided by plain code in clinic/proposals.py (today:
-a booked patient who checked in late). The agent then drafts two things: the
+When something needs it is decided by plain code in clinic/proposals.py: a
+booked patient who checked in late (re-slot), a schedule running behind (delay
+text, SPEC X5), or fewer providers than scheduled (rescheduling offer, SPEC X9). The agent then drafts two things: the
 one-line reason staff see, and the text the patient will get if staff approve.
 It never sends anything and never moves anyone: the message goes out, and the
 queue changes, only after a logged approval (graded by G3).
@@ -24,8 +25,26 @@ SCHEMA = {"type": "object", "properties": {
     "required": ["reason", "message"], "additionalProperties": False}
 
 # What each kind of proposal does if approved, in words the agent and staff both see.
-EFFECT = {"reslot": "If staff approve, the patient goes back on the schedule and is seen at the next opening "
-                    "instead of waiting as a walk-in."}
+EFFECT = {"reslot": "Once staff approve, the patient goes back on the schedule and is seen at the next opening "
+                    "instead of waiting as a walk-in.",
+          "delay": "Once staff approve, the patient gets a heads-up that their visit may start later than planned. "
+                   "Nothing about their appointment changes.",
+          "reschedule": "Once staff approve, the patient is offered the choice to call and move their visit to another "
+                        "day. Nothing changes unless they call."}
+
+
+def situation(pr, view):
+    """The facts for the agent, from records only. No names."""
+    if pr["action"] == "reslot":
+        return (f"A patient booked for {fmt_12h(pr['appt'])} checked in at {fmt_12h(pr['checkin'])}, "
+                f"{pr['checkin'] - pr['appt']} min after their appointment. They are now waiting as a walk-in.")
+    if pr["action"] == "delay":
+        why = (f"The wait page says scheduled visits are running {view.behind_low}–{view.behind_high} min behind."
+               if view.status == "range" and view.behind_high and view.behind_high > 5
+               else "Fewer providers are working than were scheduled, so visits will likely run late.")
+        return f"A patient booked for {fmt_12h(pr['appt'])} hasn't arrived yet. {why}"
+    return (f"A patient booked for {fmt_12h(pr['appt'])} hasn't arrived yet. Fewer providers are working today "
+            "than were scheduled.")
 
 
 def check_draft(out, lang, blocklist, cfg):
@@ -53,19 +72,18 @@ class ExceptionAgent:
     def __init__(self, cfg, caller):
         self.cfg, self.caller = cfg, caller
 
-    def _prompt(self, pr, lang, appt, checkin):
+    def _prompt(self, pr, lang, view):
         language = {"en": "English", "es": "Spanish"}.get(lang, lang)
         return "\n".join([
-            f"Situation: a patient booked for {fmt_12h(appt)} checked in at {fmt_12h(checkin)}, "
-            f"{checkin - appt} min after their appointment. They are now waiting as a walk-in.",
+            "Situation: " + situation(pr, view),
             EFFECT[pr["action"]],
             f"The patient reads {language}.",
             "Draft the one-line reason for staff and the text the patient gets once staff approve.",
         ])
 
-    def draft(self, t, pr, lang, appt, checkin, blocklist):
+    def draft(self, t, pr, lang, blocklist, view):
         """(reason, message, None) if usable, else (None, None, why not)."""
-        out = self.caller.call(t, self.name, pr["action"], self.name, self._prompt(pr, lang, appt, checkin), SCHEMA)
+        out = self.caller.call(t, self.name, pr["action"], self.name, self._prompt(pr, lang, view), SCHEMA)
         if out is None:
             return None, None, "agent call failed"
         problem = check_draft(out, lang, blocklist, self.cfg)

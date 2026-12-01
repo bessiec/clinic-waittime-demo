@@ -34,3 +34,14 @@ SCENARIOS = {
         "description": "HOLD-OUT. Luis on the desk during a walk-in surge.",
     },
 }
+
+
+# Edge-case days (SPEC: an edge-case eval is "edge case + seed"). Not among the 7 kinds of day:
+# the suite runs each on a few fixed seeds and grades only its edge-case check.
+EDGE_SCENARIOS = {
+    "provider_out_midday": {
+        "frontdesk": "dana", "surge": False, "providers_absent": 0, "holdout": False, "provider_out_at": "15:00",
+        "description": "EDGE X5. A normal day, but one provider goes home at 3 PM.",
+    },
+}
+

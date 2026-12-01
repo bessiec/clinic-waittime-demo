@@ -44,6 +44,7 @@ class World:
         cc = cfg["clinic"]
         self.providers = cc["providers"] if providers is None else providers
         self.providers_free_at = [open_t] * self.providers
+        self.gone = set()            # providers who left mid-day (SPEC X5): they finish their visit, then take no one
         self.rooms = cc["rooms"]
         self.overrides: dict[str, int] = {}   # pid -> effective appointment time (approved only)
 
@@ -63,13 +64,20 @@ class World:
     def order(self, t):
         return queue_order(self.entries(), t, self.cfg)
 
+    def provider_leaves(self):
+        """One provider goes home mid-day after their current visit (SPEC X5)."""
+        left = [i for i in range(len(self.providers_free_at)) if i not in self.gone]
+        if len(left) > 1:
+            self.gone.add(left[-1])
+            self.providers -= 1
+
     def advance(self, t):
         ev = []
         for p in self.in_room():
             if p.visit_end_at <= t:
                 p.checked_out_at = t
                 ev.append({"type": "checkout", "pid": p.pid})
-        free = [i for i, f in enumerate(self.providers_free_at) if f <= t]
+        free = [i for i, f in enumerate(self.providers_free_at) if f <= t and i not in self.gone]
         while free and len(self.in_room()) < self.rooms:
             roomed_one = False
             for pid in self.order(t):

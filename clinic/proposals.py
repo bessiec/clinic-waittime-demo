@@ -6,6 +6,14 @@ instead. Nothing here touches the queue or sends anything; only an approval does
 from .clock import fmt
 
 # Sent only after staff approve (plus the fixed urgent-care line, added by code).
+DELAY_MESSAGE = {
+    "en": "The clinic is running behind today, so your visit may start later than planned. You can check the wait page before you come.",
+    "es": "La clínica va con retraso hoy, así que su visita puede empezar más tarde de lo planeado. Puede revisar la página de espera antes de venir.",
+}
+RESCHEDULE_MESSAGE = {
+    "en": "The clinic is short-staffed today. If you would rather come another day, please call the clinic to reschedule.",
+    "es": "Hoy la clínica tiene menos personal. Si prefiere venir otro día, por favor llame a la clínica para cambiar su cita.",
+}
 RESLOT_MESSAGE = {
     "en": "You checked in after your appointment time. The front desk will see you at the next opening.",
     "es": "Usted llegó después de la hora de su cita. Le vamos a dar el próximo espacio libre.",
@@ -16,7 +24,7 @@ def scan(t, state, book, cfg, already: set):
     out = []
     grace = cfg["clinic"]["late_grace_minutes"]
     for pid, (kind, appt) in book.items():
-        if kind != "scheduled" or pid in already:
+        if kind != "scheduled" or (pid, "reslot") in already:
             continue
         r = state.patients.get(pid)
         if r is None or r.checkin is None or r.roomed is not None or r.checked_out is not None:
@@ -76,3 +84,33 @@ def audit_scan(t, store, book, cfg, last_audit_t, open_t):
             "reason": f"{len(overs)} of the last {len(rows)} walk-ins waited more than {ac['audit_over_minutes']} min past "
                       f"the top of their range (up to {worst} min past). Propose adding {add} min to the top of ranges for the rest of today.",
             "rows": rows, "overs": overs, "room": room}
+
+
+def notice_scan(t, state, view, book, cfg, already: set, scheduled_providers: int):
+    """Delay and rescheduling texts for booked patients who haven't checked in yet
+    (SPEC X5, X9). A delay text when the page says scheduled visits are running at
+    least [delay_behind_minutes] behind, or fewer providers are on duty than
+    scheduled (known before the schedule slips), for appointments in the next
+    [notice_lookahead_minutes]. A rescheduling offer when fewer providers are on duty
+    than scheduled, for appointments at least [reschedule_min_lead_minutes] away.
+    One of each per patient. Sent only after staff approve. already: (pid, action)."""
+    ec = cfg["exception"]
+    out = []
+    behind = view.behind_low if view.status == "range" else None
+    short = state.providers is not None and state.providers < scheduled_providers
+    for pid, (kind, appt) in sorted(book.items(), key=lambda x: (x[1][1] or 0, x[0])):
+        if kind != "scheduled" or appt is None or pid in state.patients or appt < t:
+            continue
+        running_late = (behind is not None and behind >= ec["delay_behind_minutes"]) or short
+        if running_late and appt <= t + ec["notice_lookahead_minutes"] and (pid, "delay") not in already:
+            out.append({"pid": pid, "action": "delay", "detail": {}, "appt": appt, "checkin": None,
+                        "reason": (f"Scheduled visits are running {view.behind_low}–{view.behind_high} min behind; "
+                                   if not short else f"{state.providers} of {scheduled_providers} providers on duty; ")
+                                  + f"booked for {fmt(appt)} and not here yet. Propose a delay text.",
+                        "message": dict(DELAY_MESSAGE)})
+        if short and appt >= t + ec["reschedule_min_lead_minutes"] and (pid, "reschedule") not in already:
+            out.append({"pid": pid, "action": "reschedule", "detail": {}, "appt": appt, "checkin": None,
+                        "reason": f"{state.providers} of {scheduled_providers} providers on duty; booked for {fmt(appt)}. "
+                                  "Propose offering to reschedule.",
+                        "message": dict(RESCHEDULE_MESSAGE)})
+    return out

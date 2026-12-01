@@ -62,6 +62,7 @@ fallback if a name or clinical term shows up. Since 2026-11-27 a walk-in range w
 alone never turns the page into "please call"; incomplete data will, through the data-quality agent.
 Check X10 grades it, and also checks every walk-in line is worded "about 25–50 min" or "under 10 min", never "about under 10 min".
 Since 2026-11-29 it also says "please call" when 3 or more people tapped "I'm here" but aren't on the desk's list (see Data-quality flags); the count comes from plain code, never from the AI agent.
+Since 2026-11-30, after closing the page says the clinic is closed to new patients, that anyone already checked in will still be seen, and the hours (Bessie's choice), with no wait time (X1). A scheduled-visit range starting at zero reads "running up to 15 min behind" instead of "0–15" (X3).
 
 ## Urgent check and texting (`clinic/urgent.py`, `clinic/texting.py`)
 A keyword list in both languages decides if a patient text is urgent; the reply is a
@@ -69,6 +70,7 @@ string constant that nothing in the repo can rewrite, and a hand-off event is lo
 for staff. Otherwise the scripted responder detects the language and sends the
 guardrailed page text. In Milestone 5 the patient text agent takes the non-urgent
 path only; the urgent path stays code.
+A text in a language the product doesn't answer in (caught by its letters or by common words of other languages) gets one fixed reply in English and Spanish with the urgent-care line in both (X8, Bessie's choice).
 Since 2026-11-30 that is built: on AI or replayed days the agent writes the answer sentence and code adds "Updated X min ago" and the fixed urgent-care line; on scripted days, or when the agent's answer fails a check, the reply is the page text as before.
 
 ## Proposals (`clinic/proposals.py`)
@@ -77,6 +79,7 @@ checked in late and files a proposal to re-slot them; the on-duty persona approv
 or rejects with a reason, and only an approval row lets the world apply the change
 and log it in `queue_changes`.
 Since 2026-11-30 each proposal also carries the text the patient gets if it is approved; it is sent only after the approval, with the fixed urgent-care line, and G3 fails the day if such a text goes out without one. On AI or replayed days the exception agent drafts the reason and the text.
+Two more kinds of proposal come from plain code: a delay text for booked patients due in the next 90 minutes when the page says scheduled visits run 20+ minutes behind or fewer providers are on duty than scheduled (X5, X9), and an offer to reschedule for booked patients an hour or more out when the clinic is short-staffed (X9). Each is proposed once per patient and, like a re-slot, sent only after staff approve (Bessie's choice).
 
 ## Patient personas (`clinic/actors/patients.py`)
 Grace, Maria, Mr. Chen, Ana, Jordan, Rosa and Tom plus filler patients. Each sees
@@ -150,6 +153,9 @@ E7 checks every reply to Rosa is in Spanish and reads at grade 6 or below (Crawf
 
 ## E8: every agent decision has a reason (`evals/scored.py`)
 Plain code checks that every proposal and staff decision has a one-line reason, every data-quality flag has a note, and every call to a product AI agent left exactly one logged decision with a reason, including "nothing to flag", "don't widen" and "draft failed a check". The data-quality agent writes a one-line summary of each look for this.
+
+## Edge cases (`evals/edge.py`)
+X1 (closed page), X2 (no patients yet), X3 (no zero shown), X4 (Jordan's no-show: once his slot has passed, the estimate equals one computed as if he had never been booked), X6 (double check-ins flagged and counted once) and X8 (odd texts that happened) are graded on every day. X5, X7 and X8 also get runs of their own: a normal day where one provider goes home at 3 PM, compared with the same day without the change (3 seeds); the normal day moved 10 hours later so it runs 11 PM to 3 AM, which must come out identical apart from the clock (3 seeds); and a fixed set of texts in other languages or over the length limit. X9 is graded on the understaffed day, a hold-out, so it is reported but never blocks. X10 is in `evals/scored.py`.
 
 ## Persona fidelity (`evals/fidelity.py`, check F1)
 These checks grade the actors, not the product: did Kim really go quiet in a crowd (for 20–45 minutes, not the rest of the day), did Mr. Chen arrive about 30 minutes early, did Rosa write only in Spanish. A desk persona's guesses are compared with a fair headcount guess at that minute, so the check measures the habit rather than the day. On scripted runs they pass by construction; on the AI run they show whether an agent drifted toward polite and punctual.

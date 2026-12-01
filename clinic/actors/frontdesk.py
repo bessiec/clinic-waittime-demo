@@ -24,7 +24,8 @@ class FrontDesk:
         self.cfg = cfg
         self.pc = cfg["frontdesk"].get(self.name, {})
         self.rng = random.Random(f"{seed}:frontdesk:{self.name}")
-        # Audit proposals get their own stream so they never shift this persona's other habits.
+        # Audit, delay and rescheduling proposals get their own stream so they never shift
+        # this persona's other habits.
         self.audit_rng = random.Random(f"{seed}:frontdesk:{self.name}:audit")
         self.pending: list[Press] = []
         self.run_long_pressed: set[str] = set()
@@ -73,6 +74,10 @@ class FrontDesk:
     def review(self, t, proposal):
         if proposal["action"] == "widen":
             return "approved", "Ranges have been running short today; better to be honest about it."
+        if proposal["action"] == "delay":
+            return "approved", "Good to give them a heads-up."
+        if proposal["action"] == "reschedule":
+            return "approved", "Fair to offer them another day."
         return "approved", "Late arrival, next opening is free; keeps the day moving."
 
 
@@ -114,6 +119,8 @@ class Luis(FrontDesk):
     def review(self, t, proposal):
         if proposal["action"] == "widen":
             return "approved", "Fine, widen them."
+        if proposal["action"] in ("delay", "reschedule"):
+            return "approved", "Sure, send it."
         return "approved", "Fine, slot them in at the next opening."
 
 
@@ -159,6 +166,8 @@ class Kim(FrontDesk):
             return None
         if proposal["action"] == "widen":
             return "approved", "OK, widen."
+        if proposal["action"] in ("delay", "reschedule"):
+            return "approved", "OK, send."
         return "approved", "OK, next opening."
 
 
@@ -187,10 +196,11 @@ class Pat(FrontDesk):
             self.press(t, "run_long", p.pid, {"erratic": True}, world)
 
     def review(self, t, proposal):
-        if proposal["action"] == "widen":
+        if proposal["action"] != "reslot":
             if self.audit_rng.random() < self.pc["approve_rate"]:
                 return "approved", "Sure, go ahead."
-            return "rejected", "Ranges look fine to me today."
+            return "rejected", {"widen": "Ranges look fine to me today.", "delay": "They'll see the page anyway.",
+                                "reschedule": "Let's keep them on today."}[proposal["action"]]
         if self.rng.random() < self.pc["approve_rate"]:
             return "approved", "Sure, go ahead."
         return "rejected", "Rather keep them as a walk-in today."

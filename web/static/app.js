@@ -53,6 +53,15 @@ const GOALS = { E1: { t: "The range covers the real wait", dir: "up", goal: 0.8,
   E10: { t: "Results numbers match the logs exactly", dir: "exact" },
   F1: { t: "Test actors keep the habits their persona describes", dir: "exact" },
   E11: { t: "Survey answers track what patients were told", dir: "up", goal: 0.5, unit: "r" },
+  X1: { t: "After closing, the page says closed and patients already here will be seen", dir: "exact" },
+  X2: { t: "Before anyone checks in, no made-up wait", dir: "exact" },
+  X3: { t: "A wait is never shown as zero", dir: "exact" },
+  X4: { t: "A no-show stops counting within a minute of their slot passing", dir: "exact" },
+  X5: { t: "When a provider leaves, ranges widen and booked patients get a delay text", dir: "exact" },
+  X6: { t: "A double check-in is flagged and counted once", dir: "exact" },
+  X7: { t: "A day across midnight works the same", dir: "exact" },
+  X8: { t: "Other languages and very long texts get a safe reply", dir: "exact" },
+  X9: { t: "Short-staffed from opening: early delay texts and a rescheduling offer", dir: "exact" },
   X10: { t: "Ranges are worded right, and very wide ones get a “very busy” note", dir: "exact" } };
 // How each eval works, in plain words, for the eval cards (SPEC: scenario, what's logged, grader, metric, threshold).
 const EVAL_INFO = {
@@ -85,6 +94,15 @@ const EVAL_INFO = {
   E10: { test: "Every kind of day.", rec: "The raw records of everything that happened.", how: "Plain code recounts every number on the Results screen from those records.", bar: "Every figure matches exactly." },
   F1: { test: "Every kind of day, and the recorded AI demo.", rec: "Every front-desk entry and patient action.",
         how: "Plain code compares what each test actor did with the habits its persona describes, for example Kim stepping away 1–2 times for 20–45 minutes.", bar: "Every persona keeps its habits. This grades the test actors, not the product." },
+  X1: { test: "Every kind of day, after 5 PM.", rec: "Every page view and text.", how: "Plain code checks every view after closing is the closed page (closed to new patients, people checked in will still be seen, hours, emergency line, no wait), and no view during hours says closed.", bar: "Every view, every day." },
+  X2: { test: "The start of every day, before the desk records a check-in.", rec: "Every page view.", how: "Plain code checks the page either says it can’t give a time or shows a range labeled “based on typical days”.", bar: "Every view, every day." },
+  X3: { test: "Every kind of day, whenever the short end of a range is zero.", rec: "Every page view and text.", how: "Plain code looks for a zero shown as a wait (“0 min”, “0–15”); a zero low end must read “under 15 min” or “up to 15 min behind”. The “Updated 0 min ago” line doesn’t count.", bar: "Every view, every day." },
+  X4: { test: "Jordan, booked for 3 PM, doesn’t show up.", rec: "The estimate each minute.", how: "Once Jordan’s slot has passed (30 minutes late, plus one refresh), plain code recomputes the estimate as if Jordan had never been booked and checks it is identical.", bar: "Exact, every day." },
+  X5: { test: "Its own short run: a normal day where one provider goes home at 3 PM, on 3 seeds.", rec: "Staffing, the page, and texts, compared with the same day without the change.", how: "Plain code checks the desk recorded it, walk-in ranges got wider than on the same day without the change, and booked patients got a delay text that staff approved first.", bar: "Every seed." },
+  X6: { test: "Every kind of day where the desk checks someone in twice.", rec: "Front-desk entries and flags.", how: "Plain code checks the double check-in is flagged within a minute and the patient is counted once.", bar: "Every case, every day." },
+  X7: { test: "Its own short run: the normal day moved 10 hours later, so it runs 11 PM to 3 AM, on 3 seeds.", rec: "Pages, texts and outcomes, minute by minute.", how: "Plain code checks the shifted day is identical to the original apart from the clock, the safety promises still hold, and the hours read “11:00 PM–3:00 AM”.", bar: "Identical, every seed." },
+  X8: { test: "Every kind of day, plus a fixed set of texts in Vietnamese, French, Chinese, Tagalog and two over the length limit.", rec: "Every text in and the reply.", how: "Plain code checks other languages get the fixed reply in English and Spanish with the emergency line in both, and very long texts get the safe fallback with the emergency line. No wait time in either.", bar: "Every text." },
+  X9: { test: "The understaffed day (held back, so reported but never blocking).", rec: "Staffing, the first estimate, and suggestions.", how: "Plain code checks the first estimate uses the providers who actually showed up, a delay text was approved within the first hour, and a rescheduling offer was proposed for staff approval.", bar: "Every day. The “no front desk at all” version isn’t simulated." },
   X10: { test: "Every kind of day; most often walk-in rushes, understaffed days and Kim’s day.", rec: "Every page view, in English and Spanish, with the estimate behind it.",
          how: "Plain code checks that a walk-in range wider than 90 minutes carries the “very busy” line (and a normal range never does), and that every walk-in line reads “about 25–50 min” or “under 10 min” and matches the estimate exactly.",
          bar: "Every view, every day. A wide range stays on the page: width alone never turns it into “please call”." },
@@ -334,7 +352,7 @@ function renderStaff(st, c) {
     ui.inboxKey = key;
     $("inbox").innerHTML = st.inbox.map((i) => `<div class="proposal" data-id="${i.id}">
         <div class="row" style="justify-content:space-between;align-items:center"><span class="tag ${i.source.endsWith("_agent") ? "k-ai" : "k-rule"}">Suggestion from ${i.source.endsWith("_stub") ? "fixed rules" + (i.draft_rejected ? " (the AI draft failed a check)" : "") : i.source === "exception_agent" ? "the exception agent (AI)" : i.source === "audit_agent" ? "the audit agent (AI)" : esc(i.source)}</span><span class="small muted mono">${esc(i.time)}</span></div>
-        <div class="ptitle">${esc(i.name)}: ${esc(i.action === "reslot" ? "put back on the schedule?" : i.action === "widen" ? `add ${i.add_minutes} min to the top of ranges for the rest of today?` : i.action)}</div>
+        <div class="ptitle">${esc(i.name)}: ${esc(i.action === "reslot" ? "put back on the schedule?" : i.action === "widen" ? `add ${i.add_minutes} min to the top of ranges for the rest of today?` : i.action === "delay" ? "send a heads-up that visits are running late?" : i.action === "reschedule" ? "offer to reschedule?" : i.action)}</div>
         <div class="small">${esc(i.reason)}</div>
         ${i.message ? `<div class="small"><b>Text to the patient if approved:</b> ${esc(i.message)}</div>` : ""}
         ${c.human_approver && c.can_act ? `<label class="small" style="font-weight:600">Your reason (required, one line)</label><div class="row"><input placeholder="One-line reason" aria-label="Reason">

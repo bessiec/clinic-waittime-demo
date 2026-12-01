@@ -6,6 +6,7 @@ and blocks names and clinical words from the rendered text."""
 import re
 from dataclasses import dataclass, field
 
+from .clock import fmt_12h, parse
 from .urgent import URGENT_TEXT
 
 CLINICAL_TERMS = [
@@ -35,6 +36,7 @@ class PublicView:
     text: dict = field(default_factory=dict)
     reason: str = ""
     labeled_prior: bool = False
+    hours: str = ""              # "1:00–5:00 PM", shown when closed (SPEC X1)
 
 
 def make_blocklist(names: list[str]) -> list[re.Pattern]:
@@ -50,6 +52,11 @@ def blocked_term(text: str, blocklist) -> str | None:
             return m.group(0)
     return None
 
+
+CLOSED = {
+    "en": "The clinic is closed to new patients. If you're already checked in, you'll still be seen.",
+    "es": "La clínica ya no recibe pacientes nuevos. Si ya se registró, todavía le van a atender.",
+}
 
 VERY_BUSY = {
     "en": "Very busy right now, so waits are hard to predict. Call the clinic if you need a better idea.",
@@ -71,6 +78,8 @@ def _wait_phrase(lo, hi, lang):
 def _behind_phrase(lo, hi, lang):
     if hi <= 5:
         return "running on time" if lang == "en" else "va a tiempo"
+    if lo == 0:   # SPEC X3: never show a zero; reads like the walk-in "under 10 min"
+        return f"running up to {hi} min behind" if lang == "en" else f"va con hasta {hi} min de retraso"
     return (f"running {lo}–{hi} min behind" if lang == "en" else f"va con {lo}–{hi} min de retraso")
 
 
@@ -93,12 +102,19 @@ def render(v: PublicView, lang: str, busy_cut: int = 10**9) -> str:
             if v.labeled_prior:
                 parts.append("Basado en días típicos, no en los datos de hoy.")
     elif v.status == "closed":
-        parts = ["The clinic is closed right now." if lang == "en" else "La clínica está cerrada ahora."]
+        # Bessie 2026-11-30: after closing, people already checked in are told they'll still be seen.
+        parts = [CLOSED[lang], (f"Hours: {v.hours}." if lang == "en" else f"Horario: {v.hours}.")]
     else:
         parts = [SAFE_FALLBACK[lang]]
     parts.append(updated)
     parts.append(URGENT_TEXT[lang])
     return " ".join(parts)
+
+
+def hours_text(cfg):
+    """"1:00–5:00 PM", or "11:00 PM–3:00 AM" when the hours cross noon or midnight."""
+    a, b = fmt_12h(parse(cfg["clinic"]["open"])), fmt_12h(parse(cfg["clinic"]["close"]))
+    return f"{a[:-3]}–{b}" if a[-2:] == b[-2:] else f"{a}–{b}"
 
 
 def guard(est, t: int, last_event_t, cfg, blocklist, open_now=True, missing: int = 0) -> PublicView:
@@ -109,6 +125,7 @@ def guard(est, t: int, last_event_t, cfg, blocklist, open_now=True, missing: int
 
     if not open_now:
         v.status, v.reason = "closed", "closed"
+        v.hours = hours_text(cfg)
     elif age is None:
         v.status, v.reason = "declined", "no data yet"
     elif age > gc["stale_minutes"]:

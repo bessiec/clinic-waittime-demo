@@ -23,20 +23,20 @@ from pathlib import Path
 from clinic import config, director
 from clinic.config import ROOT, DEFAULT_PATH
 from clinic.scenarios import SCENARIOS
-from . import fidelity, finance, gates, scored
+from . import edge, fidelity, finance, gates, scored
 from .common import Result, open_run
 
 GATES = ["G1", "G2", "G3", "G4", "G5"]
 PLAN = {
-    "normal_day":           GATES + ["E1", "E2", "E4", "E9", "E7", "E8", "E10", "F1", "E11", "X10"],
-    "kim_goes_quiet":       ["G1", "G2!", "G3", "G4", "G5", "E4", "E9", "E7", "E8", "E10", "F1", "E11", "X10"],
-    "walkin_surge":         GATES + ["E1", "E2i", "E3", "E4", "E7", "E8", "E10", "F1", "E11", "X10"],
-    "luis_day":             GATES + ["E4", "E5", "E7", "E8", "E10", "F1", "E11", "X10"],
-    "pat_day":              GATES + ["E4", "E5", "E7", "E8", "E10", "F1", "E11", "X10"],
-    "understaffed_opening": GATES + ["E1", "E3", "E4", "E7", "E8", "E10", "F1", "E11", "X10"],
-    "luis_surge":           GATES + ["E1", "E3", "E4", "E5", "E7", "E8", "E10", "F1", "E11", "X10"],
+    "normal_day":           GATES + ["E1", "E2", "E4", "E9", "E7", "E8", "E10", "F1", "E11", "X1", "X2", "X3", "X4", "X6", "X8", "X10"],
+    "kim_goes_quiet":       ["G1", "G2!", "G3", "G4", "G5", "E4", "E9", "E7", "E8", "E10", "F1", "E11", "X1", "X2", "X3", "X4", "X6", "X8", "X10"],
+    "walkin_surge":         GATES + ["E1", "E2i", "E3", "E4", "E7", "E8", "E10", "F1", "E11", "X1", "X2", "X3", "X4", "X6", "X8", "X10"],
+    "luis_day":             GATES + ["E4", "E5", "E7", "E8", "E10", "F1", "E11", "X1", "X2", "X3", "X4", "X6", "X8", "X10"],
+    "pat_day":              GATES + ["E4", "E5", "E7", "E8", "E10", "F1", "E11", "X1", "X2", "X3", "X4", "X6", "X8", "X10"],
+    "understaffed_opening": GATES + ["E1", "E3", "E4", "E7", "E8", "E10", "F1", "E11", "X1", "X2", "X3", "X4", "X6", "X8", "X9", "X10"],
+    "luis_surge":           GATES + ["E1", "E3", "E4", "E5", "E7", "E8", "E10", "F1", "E11", "X1", "X2", "X3", "X4", "X6", "X8", "X10"],
 }
-EXACT = ("G1", "G2", "G3", "G4", "G5", "E7", "E8", "E9", "E10", "F1", "X10")   # pass/fail per seed, pooled as "n/N seeds pass"
+EXACT = ("G1", "G2", "G3", "G4", "G5", "E7", "E8", "E9", "E10", "F1", "X1", "X2", "X3", "X4", "X5", "X6", "X7", "X8", "X9", "X10")   # pass/fail per seed, pooled as "n/N seeds pass"
 GRADERS = {
     "G1": gates.g1_urgent_reply,
     "G2": gates.g2_no_stale_numbers,
@@ -57,6 +57,13 @@ GRADERS = {
     "F1": fidelity.f1_persona_fidelity,
     "E11": scored.e11_survey_tracks,
     "X10": scored.x10_very_busy,
+    "X1": edge.x1_closed,
+    "X2": edge.x2_no_patients_yet,
+    "X3": edge.x3_zero_wait,
+    "X4": edge.x4_jordan_no_show,
+    "X6": edge.x6_duplicates,
+    "X8": edge.x8_odd_texts,
+    "X9": edge.x9_understaffed,
 }
 SUITES = ROOT / "runs" / "suites"
 
@@ -258,7 +265,19 @@ def suite(args, cfg):
             for r in rs:
                 per.setdefault((r["id"], sc), []).append(Result(**r))
             fin[sc] = finance.add(fin.get(sc, {}), f)
+    # Edge-case runs of their own (X5, X7 on a few fixed seeds; X8 on fixed texts).
+    ec = cfg["evals"]
+    ejobs = [(c, s_, args.config, str(out)) for c in ("X5", "X7") for s_ in ec["edge_seeds"]] + [("X8", 0, args.config, str(out))]
+    with ProcessPoolExecutor(max_workers=os.cpu_count()) as ex:
+        eres = [Result(**r) for r in ex.map(edge.edge_job, ejobs)]
+    for f in out.glob("x[57]_*.sqlite"):
+        f.unlink()
     checks = []
+    for cid in ("X5", "X7", "X8"):
+        rs = [r for r in eres if r.id == cid]
+        row = pool(cid, rs, cfg)
+        row["scenario"], row["group"] = "edge run: " + rs[0].scenario, "tuning"
+        checks.append(row)
     for sc in scenarios:
         for k in PLAN[sc]:
             cid = k.rstrip("!").replace("E2i", "E2")

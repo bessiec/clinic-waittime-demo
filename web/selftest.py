@@ -182,13 +182,13 @@ def main(cfg):
             self.outs = list(outs)
         def call(self, t, actor, role, prompt_file, prompt, schema):
             return self.outs.pop(0)
-    pr = {"action": "reslot", "pid": "ana"}
+    pr = {"action": "reslot", "pid": "ana", "appt": open_t + 20, "checkin": open_t + 35}
     drafts = [{"reason": "Late.", "message": "Le atenderemos a las 3:15."},
               {"reason": "Late.", "message": "Por su dolor, le daremos el próximo espacio libre."},
               {"reason": "Late.", "message": "You will be seen at the next opening."},
               {"reason": "Checked in late; next opening is free.", "message": "Llegó tarde a su cita. Le vamos a dar el próximo espacio libre."}]
     ex = ExceptionAgent(cfg, FakeDraft(drafts))
-    got = [ex.draft(open_t + 40, pr, "es", open_t + 20, open_t + 35, bl) for _ in drafts]
+    got = [ex.draft(open_t + 40, pr, "es", bl, pv) for _ in drafts]
     from evals.gates import g3_no_unapproved_queue_change
     g3_before = g3_no_unapproved_queue_change(mem, cfg).passed
     mem.add_message(open_t + 60, "w01", "out", "en", "notice", "You are back on the schedule.")

@@ -124,7 +124,9 @@ E7_judge_model = "opus"          # Bessie 2026-11-30: a different model from the
 E11_correlation = 0.5            # SPEC [0.5]: pass/fail only with real survey answers; reported in the simulation
 survey_min_group = 10            # SPEC [10]  (M3)
 holdout_scenarios = 2            # SPEC [2]   (M2)
-X4_recover_refreshes = 1         # SPEC [1]   (M5)
+X4_recover_refreshes = 1         # SPEC [1]   (M5): checked this many minutes after Jordan's late-arrival window closes
+X7_shift_minutes = 600           # X7 edge run: the same day moved 10 hours later, so it runs 11 PM to 3 AM
+edge_seeds = [1, 2, 3]           # X5 and X7 edge-case runs use these seeds
 E2_short_wait_minutes = 25       # report-only split: E2 widths for best guesses at or under this vs above
 E4_queue_mismatch = 5            # PROPOSED, not in SPEC (was 3; loosened 2026-11-13): "should decline" when recorded and true queue differ by more than this many people
 
@@ -178,6 +180,13 @@ audit_steps = [5, 10, 15, 20]    # widening amounts the agent may pick (the scri
 audit_default_widen_minutes = 15 # the stand-in's pick on scripted days
 audit_max_widen_minutes = 30     # most the top of the ranges may be widened in one day, approved in total
 audit_cooldown_minutes = 60      # at most one audit proposal this often
+
+[exception]
+# Milestone 5 step 5 (SPEC X5, X9). PROPOSED, not in SPEC: when code proposes a delay or
+# rescheduling text. Every one needs a staff approval before it is sent (Bessie 2026-11-30).
+delay_behind_minutes = 20        # the page says scheduled visits run at least this far behind (low end)
+notice_lookahead_minutes = 90    # delay texts go to booked patients due within this long
+reschedule_min_lead_minutes = 60 # rescheduling offers go to booked patients due at least this far out
 
 [ui]
 host = "127.0.0.1"

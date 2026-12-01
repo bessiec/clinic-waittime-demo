@@ -23,7 +23,7 @@ from .config import ROOT
 from .estimator import estimate
 from .guardrails import PublicView, guard, make_blocklist
 from .survey import Survey
-from .scenarios import SCENARIOS
+from .scenarios import EDGE_SCENARIOS, SCENARIOS
 from .store import Store
 from .urgent import URGENT_TEXT
 from .world import Patient, World
@@ -63,10 +63,10 @@ class Director:
         self.product = product
         self.approver = approver
         self.human_script = list(human_script or [])
-        if scenario not in SCENARIOS:
+        if scenario not in SCENARIOS and scenario not in EDGE_SCENARIOS:
             raise ValueError(f"unknown scenario {scenario}")
         self.scenario = scenario
-        self.sc = SCENARIOS[scenario]
+        self.sc = SCENARIOS.get(scenario) or EDGE_SCENARIOS[scenario]
         self.seed = seed
         self.cfg = cfg
         self.rng = random.Random(f"{seed}:director")
@@ -233,6 +233,12 @@ class Director:
         cfg, st, world, desk, t = self.cfg, self.store, self.world, self.desk, self.t
         humans = self._human_actions(t)
         human_decisions = {a["data"]["proposal_id"]: a["data"] for a in humans if a["kind"] == "decide"}
+        # 0. injected staffing change (edge case X5): a provider goes home; the desk records it
+        if self.sc.get("provider_out_at") and t == parse(self.sc["provider_out_at"]):
+            world.provider_leaves()
+            st.add_truth(t, "provider_out", None, {"providers": world.providers})
+            if self.product:
+                st.add_event(t, "staffing", None, desk.name, {"providers": world.providers})
         # 1. world moves: checkouts, roomings, walkaways discovered
         truth = world.advance(t)
         for e in truth:
@@ -254,7 +260,7 @@ class Director:
             # 4. guardrails build the public view
             state = st.recorded_state(t)
             missing = len(flags.missing_checkins(st, t, cfg))
-            view = guard(est, t, state.last_event_t, cfg, self.blocklist, open_now=True, missing=missing)
+            view = guard(est, t, state.last_event_t, cfg, self.blocklist, open_now=self.open_t <= t < self.close_t, missing=missing)
             st.add_view(view)
         else:
             state = st.recorded_state(t)
@@ -291,12 +297,15 @@ class Director:
         # 6. proposals need a logged approval before the queue moves
         if self.product:
             pending = self.pending_proposals
-            already = st.proposed_pids() | {pr["pid"] for pr in pending}
-            for pr in proposals.scan(t, state, self.book, cfg, already):
+            already = st.proposed_pids() | {(pr["pid"], pr["action"]) for pr in pending}
+            found = proposals.scan(t, state, self.book, cfg, already)
+            if t < self.close_t:
+                found += proposals.notice_scan(t, state, view, self.book, cfg, already, cfg["clinic"]["providers"])
+            for pr in found:
                 lang = self.patients[pr["pid"]].lang
                 pr["lang"], pr["message"], source, note = lang, pr["message"][lang], "exception_stub", None
                 if self.exception_agent is not None:
-                    reason, message, note = self.exception_agent.draft(t, pr, lang, pr["appt"], pr["checkin"], self.blocklist)
+                    reason, message, note = self.exception_agent.draft(t, pr, lang, self.blocklist, view)
                     if reason:
                         pr["reason"], pr["message"], source = reason, message, "exception_agent"
                 pr["source"] = source

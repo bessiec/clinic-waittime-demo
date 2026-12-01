@@ -319,3 +319,23 @@ of 2 overs, not adopted): the ranges are seldom too short on the tuning days, so
 would have covered all 3" for waits 23–24 min past the range, which is wrong. Staff decide on that line. Fix:
 code now appends its own count ("Checked by code: +15 min would have brought 0 of 3 overs back within 10 min of
 the top"), so the number staff rely on never comes from the model.
+
+## 2026-11-30 — Milestone 5, step 5: edge cases X1–X9
+
+**2026-11-30 · X3 · a zero on the page.** The new X3 check failed on every day: "Scheduled visits: running 0–15
+min behind". Walk-in lines already read "under 10 min" for a zero low end, but the scheduled line didn't. Fix:
+it now reads "running up to 15 min behind" ("va con hasta 15 min de retraso").
+
+**2026-11-30 · X3 · the grader flagged "Updated 0 min ago".** After the wording fix, X3 still failed on the
+freshness line SPEC requires word for word. Cause: my grader didn't strip the freshness line the way every other
+wait-figure check does. Fix: it does now.
+
+**2026-11-30 · X9 · delay texts weren't early.** On 10 of 20 understaffed days the first approved delay text went
+out at 2:01–2:06 PM. Cause: the delay trigger waited for the page to say scheduled visits were 20+ min behind,
+which takes about an hour, though the staffing gap is known at opening. Fix: being short-staffed also triggers
+delay texts for patients due within 90 min. X9 then passed 20/20 (it is a hold-out check, so reported only).
+
+**2026-11-30 · X1 · page said a wait after closing.** Before this step the director always told the guardrail
+layer the clinic was open, so the page kept showing ranges after 5 PM. The new X1 check is what found it while I
+was reading the code. Fix: closed outside hours, with Bessie's wording. Two hold-out days now count 2 fewer
+patients in E1, those checked in after 5 PM, who see the closed page instead of a range.
