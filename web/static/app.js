@@ -457,7 +457,7 @@ function renderMoment(s) {
   const m = moment(s), c = s.control;
   $("cap-time").textContent = `${c.time}${c.following ? "" : " · looking back"}`;
   $("cap-title").textContent = m.title; $("cap-body").textContent = m.body; $("cap-why").textContent = m.why;
-  $("bts-time").textContent = c.time;
+  $("bts-time").textContent = c.time && c.time !== "–" ? `, at ${c.time}` : "";
   $("bts-steps").innerHTML = m.steps.map((x, i) => `<span class="tag k-${x.k}">${esc(x.label)}</span>${i < m.steps.length - 1 ? ICON.arrow : ""}`).join("");
   const gl = gateLive(s.scorecard, m.gate);
   let html = `<a href="#evals" class="check ${gl.cls}" data-evcard='${esc(JSON.stringify({ key: m.gate }))}'>${ICON.shield}<div><div class="eyebrow">Safety promise checked here${ui.showIds ? ` · ${m.gate}` : ""}</div><div class="t">${esc(GATE_TEXT[m.gate])}</div><div class="s">${esc(gl.txt)} · How it’s tested →</div></div></a>`;
@@ -550,7 +550,7 @@ function renderFlow() {
     <section class="card ladder" aria-label="How much the AI may do on its own"><div class="h3" style="margin:0">How much each part may do on its own</div>
       <div class="small muted" style="margin:2px 0 10px">Every product AI agent has a fixed level, enforced in code. The more it could affect a patient, the less it does alone.</div>
       ${LADDER.map((r) => `<div class="rung"><div class="rung-l"><b>${esc(r.t)}</b><span>${esc(r.s)}</span></div><div class="rung-c">${r.ids.map((id) => `<button type="button" class="node kind-${NODES[id].kind}${NODES[id].soon ? " soon" : ""}${ui.flowSel === id ? " on" : ""}" data-node="${id}"><b>${esc(NODES[id].name)}</b><span>${esc(NODES[id].sub)}</span></button>`).join("")}</div></div>`).join("")}</section>
-    <section class="card" aria-label="How we decided"><div class="h3" style="margin:0">How we decided</div>
+    <section class="card" aria-label="How it was iterated through"><div class="h3" style="margin:0">How it was iterated through</div>
       <div class="small muted" style="margin:2px 0 10px">The product choices behind the design. Each one is enforced by a check that runs on every test day.</div>
       <div class="principles">${PRINCIPLES.map((p) => `<a href="#evals" class="principle" data-evcard='${esc(JSON.stringify({ key: p.g }))}'><b>${esc(p.t)}</b><span>${esc(p.s)}</span><span class="link">How it’s checked →</span></a>`).join("")}</div></section>
     <section class="checker" aria-label="Checking">${ICON.shield}<div><div class="t">Checked from the outside</div><div class="small">A separate checker replays 7 kinds of day, 20 times each, and grades the logs against what really happened. It never sees the product’s reasoning, only the record.</div></div><a href="#evals" data-view-link="evals" class="btn small" style="text-decoration:none">See the evals</a></section>`;
