@@ -4,6 +4,10 @@
 
 A product prototype for a small walk-in clinic's wait-time page and texts, tested in a simulated clinic before any real patient sees it. Simulated receptionists and patients with real-life habits play out whole afternoons, AI helpers work behind the scenes with hard limits, and automated checks (evals) grade every promise the product makes.
 
+![The guided path: seven stops through one recorded afternoon](docs/images/guided-path.png)
+
+*The guided "Watch a day play out", one stop every few seconds: a normal minute, the receptionist falling behind, people here but not on her list, an urgent text, a Spanish-speaking patient, a late arrival, and how it's checked.*
+
 It's a portfolio piece and a learning exercise from [a Claude Academy course](https://anthropic.skilljar.com/ai-fluency-for-builders). **Everything is simulated with synthetic data:** no real patients, phone numbers or texts, and no medical advice or triage anywhere.
 
 ## The product thinking in four points
@@ -25,9 +29,19 @@ Open http://127.0.0.1:8000 and press **Watch a day play out**. A short guided pa
 
 Three screens tell the story:
 
-- **The clinic:** the patient's phone, the front desk, and what the patient sees when something goes wrong.
-- **How it works:** what's AI and what's plain code, how much each part may do on its own, and the big decisions behind the design, with what each one cost.
-- **Evals:** the safety promises (kept on all 140 days), the accuracy goals (including the misses and what was decided about each), whether it helped, and the real bugs the tests caught.
+**1. The clinic:** the patient's phone, the front desk, and what the patient sees when something goes wrong.
+
+![The clinic: the patient's phone next to what the product is](docs/images/first-screen.png)
+
+![When something goes wrong: the exact message a patient sees in each case](docs/images/when-something-goes-wrong.png)
+
+**2. How it works:** what's AI and what's plain code, how much each part may do on its own, and the big decisions behind the design, with what each one cost.
+
+![How it works: how a day flows, and how much each part may do on its own](docs/images/how-it-works.png)
+
+**3. Evals:** the safety promises (kept on all 140 days), the accuracy goals (including the misses and what was decided about each), whether it helped, and the real bugs the tests caught.
+
+![Evals: safety promises kept on all 140 simulated days](docs/images/evals.png)
 
 Under **More**: the simulated people (test actors) and a run inspector with the raw logs for any day.
 
