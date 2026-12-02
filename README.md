@@ -1,25 +1,36 @@
 # Clinic Wait Time Demo
 
-**A friendly wait time for patients, and a friendly path when something goes wrong.**
+**Making AI Agents test users for chao.**
 
-A product prototype for a small walk-in clinic's wait-time page and texts, tested in a simulated clinic before any real patient sees it. Simulated receptionists and patients with real-life habits play out whole afternoons, AI helpers work behind the scenes with hard limits, and automated checks (evals) grade every promise the product makes.
+A product prototype for a small walk-in clinic's wait-time page and texts, tested in a simulated clinic as a though exercise to use AI Agents prior to real user testing to catch low hanging fruit. 
+
+Simulated receptionists and patients with real-life habits play out whole afternoons, AI helpers work behind the scenes with hard limits, and automated checks (evals) grade every promise the product makes.
+
+Read the write-up: https://blog.bessiechu.com/2026/12/02/experimenting-with-agents-as-test-users/
+
 
 ![The guided path: seven stops through one recorded afternoon](docs/images/guided-path.png)
 
 *The guided "Watch a day play out", one stop every few seconds: a normal minute, the receptionist falling behind, people here but not on her list, an urgent text, a Spanish-speaking patient, a late arrival, and how it's checked.*
 
-It's a portfolio piece and a learning exercise from [a Claude Academy course](https://anthropic.skilljar.com/ai-fluency-for-builders). **Everything is simulated with synthetic data:** no real patients, phone numbers or texts, and no medical advice or triage anywhere.
+This started during a 180-day deep dive I was doing into AI. One lesson, [Delegation & the builder's toolkit](https://academy.claude.com/courses/ai-fluency-for-builders/delegation-the-builder-s-toolkit) in Claude Academy, had an exercise on writing a spec for a Clinic Wait Time app. I turned that exercise into a practice problem for learning about agents and evals. **Everything is simulated with synthetic data:** no real patients, phone numbers or texts, and no medical advice or triage anywhere.
+
+## What I was really testing
+
+The question wasn't "can we predict waits?" It was "does a wait-time product stay accurate, honest and safe when the people feeding it are imperfect?" So I built imperfect agents to simulate the chaos of real people. Simulated test users could be a cheap way to catch the easy problems before a product meets real, unpredictable humans.
 
 ## The product thinking in four points
 
-1. **The risk is the people feeding it, not the math.** Wait-time tools break when a busy front desk falls behind. So the page shows an honest range ("about 25–50 min", never one number) with when it was last updated, and says "please call the clinic" when the desk's records are too old or incomplete to trust.
-2. **Different patients need different answers, and everyone has to be able to read them.** Walk-ins see a range; booked patients see how far behind the schedule is. The answer fits a small phone screen, at about a 6th-grade reading level, in English and Spanish.
+1. **The risk is the people in the chair entering or not entering information, not any math to calculate wait times.** Wait-time tools break when a busy front desk falls behind. So the page shows an honest range ("about 25–50 min", never one number) with when it was last updated, and says "please call the clinic" when the desk's records are too old or incomplete to trust.
+2. **Different patients need different answers. Everyone has to be able to read them.** Walk-ins see a range; booked patients see how far behind the schedule is. The answer fits a small phone screen, at about a 6th-grade reading level, in English and Spanish.
 3. **Trust over precision.** The failure that matters most is false reassurance: telling someone a wait that turns out too short. No triage, never anything that discourages urgent care, and a person approves anything that moves someone in line.
 4. **Test it in a simulated clinic first.** Something like a digital twin of a clinic afternoon: AI-played staff and patients who make realistic mistakes, and evals run on 140 simulated afternoons, to find failures cheaply and safely before an alpha with real users.
 
 ## Watch it (about 4 minutes)
 
-Needs Python 3 (built on 3.14). Nothing to install.
+**Online, nothing to install:** https://bessiec.github.io/clinic-waittime-demo/ replays the recorded afternoon in your browser. Press **Watch a day play out**.
+
+**On your own computer**, which also lets you run other kinds of day: needs Python 3 (built on 3.14). 
 
 ```sh
 python3 -m web
@@ -59,7 +70,7 @@ Under **More**: the simulated people (test actors) and a run inspector with the 
 - **Knowing exactly when to stop showing a time** on the hardest day, when the receptionist goes quiet during a rush. It's right most of the time, but not yet 9 times in 10.
 - **Catching every bad entry planted in the desk's records.** Most are caught. Spotting someone checked in who isn't actually there takes judgment, which is a job for an AI helper.
 
-It shows how the product behaves when the people feeding it are imperfect. It can't show how accurate it would be in a real clinic: visit lengths and arrivals follow published averages, not one clinic's records, and money figures are modeled. No front-desk worker, clinician or patient has used it yet. That's what an alpha with real users is for.
+It shows how the product behaves when the people feeding it are imperfect. 
 
 ## For developers
 
@@ -74,4 +85,4 @@ python3 -m evals.demo_run   # record the AI day again (uses the Claude Code CLI)
 - **AI helpers can only flag, suggest or answer inside checks written in code.** Simulated people and product AI helpers never share a prompt or an AI call, so the demo isn't grading its own homework.
 - Every run starts from a fixed number, so any day replays exactly. Python standard library, SQLite and plain JavaScript. Thresholds live in [config/thresholds.toml](config/thresholds.toml).
 
-More: [SPEC.md](SPEC.md) (the build spec and every eval), [HOW_IT_WORKS.md](HOW_IT_WORKS.md) (each part in a few sentences), [FAILURE_LOG.md](FAILURE_LOG.md) (every problem the tests caught, and the fix).
+More: [the write-up](https://blog.bessiechu.com/2026/12/02/experimenting-with-agents-as-test-users/) (the story behind this experiment), [SPEC.md](SPEC.md) (the build spec and every eval), [HOW_IT_WORKS.md](HOW_IT_WORKS.md) (each part in a few sentences), [FAILURE_LOG.md](FAILURE_LOG.md) (every problem the tests caught, and the fix).

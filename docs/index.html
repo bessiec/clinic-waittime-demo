@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Clinic Wait Time Demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script>try { const t = localStorage.getItem("theme"); if (t === "dark" || t === "light") document.documentElement.dataset.theme = t; } catch (e) {}</script>
+</head>
+<body>
+<div class="wrap">
+
+<header class="top">
+  <div class="brand">
+    <div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg></div>
+    <div>
+      <div class="brand-name">Clinic Wait Time</div>
+      <div class="brand-sub" id="brand-sub">A friendly wait time for patients, and a friendly path when something goes wrong.</div>
+    </div>
+    <span class="tag k-simdata"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 3h6M10 3v6L4 19a2 2 0 0 0 2 3h12a2 2 0 0 0 2-3l-6-10V3"/></svg>Simulation, synthetic data</span>
+  </div>
+  <nav class="views" aria-label="Views">
+    <a href="#clinic" data-view="clinic" class="on"><span class="vnum">1</span> The clinic</a>
+    <a href="#flow" data-view="flow"><span class="vnum">2</span> How it works</a>
+    <a href="#evals" data-view="evals"><span class="vnum">3</span> Evals</a>
+    <button type="button" id="theme-toggle" class="theme-toggle" aria-label="Switch between light and dark">☾ Dark</button>
+    <details class="more-menu"><summary>More</summary>
+      <div class="more-list">
+        <a href="#actors" data-view="actors">Test actors</a>
+        <a href="#inspect" data-view="inspect">Run inspector</a>
+      </div>
+    </details>
+  </nav>
+</header>
+
+<section class="runbar card" aria-label="Playback">
+  <div class="runbar-row playbar">
+    <div class="runbar-play" role="toolbar" aria-label="Playback">
+      <button id="demo-bar" class="btn primary" type="button">▶ Watch a day play out</button>
+      <button id="play" class="btn" disabled>Play</button>
+      <button id="step" class="btn" disabled title="Advance one simulated minute">Step</button>
+      <button id="toend" class="btn" disabled title="Play the rest of the day instantly">To end</button>
+      <span class="seg" id="speeds" role="group" aria-label="Speed"></span>
+      <span class="clock mono" id="clock">no run</span>
+      <button type="button" id="change-day" class="btn small">Change day</button>
+    </div>
+    <div class="scrub">
+      <input id="scrub" type="range" min="0" max="0" value="0" disabled aria-label="Look back to a minute">
+      <button id="live" class="btn small" disabled>Back to now</button>
+      <button id="replay" class="btn small" disabled title="Same kind of day, patient mix and your logged staff actions: should replay identically">Replay</button>
+    </div>
+  </div>
+  <div class="runbar-status"><span id="source" class="muted small"></span> <span id="err" class="err" role="alert"></span></div>
+</section>
+
+<!-- ============================================================ CLINIC VIEW -->
+<main id="view-clinic" class="view" aria-label="Clinic view">
+  <!-- 1–2: what it looks like, what it is -->
+  <section class="hero" aria-label="What it is">
+    <section class="phone-col hero-phone" aria-label="Patient phone">
+      <div class="col-head">What the patient sees</div>
+      <div class="phone-ctl">
+        <label class="small">Viewing as <select id="pid"></select></label>
+        <span class="seg small" role="group" aria-label="Language"><button data-lang="en" class="on">EN</button><button data-lang="es">ES</button></span>
+      </div>
+      <div class="phone" id="phone">
+        <div class="screen">
+          <div class="phone-top"><span id="phone-title">Clinic wait times</span><span class="phone-sim" id="phone-sim">Simulation, synthetic data</span></div>
+          <div class="phone-body">
+            <div id="page" class="page"><p class="muted">Start a day to see the public page.</p></div>
+            <div id="imhere" class="imhere"></div>
+            <div class="thread-head" id="thread-title">Your texts</div>
+            <div id="thread" class="thread"></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">This wait page is the same for every patient. “Viewing as” switches whose texts and taps you see below it.</p>
+    </section>
+
+    <div class="hero-text">
+      <div class="eyebrow">A product prototype, tested in simulation</div>
+      <h1>A friendly wait time for patients, and a friendly path when something goes wrong</h1>
+      <p class="lede">A walk-in clinic’s wait-time page and texts. Simulated staff and patients play out whole afternoons; AI helpers work behind the scenes, each with one job and a limit; automated checks grade every promise.</p>
+      <div class="cast" aria-label="Who is in the story">
+        <div><span class="tag k-sim">Simulated people</span> Kim and three other receptionists, and patients like Rosa, Tom and Maria, each with real-life habits.</div>
+        <div><span class="tag k-ai">AI helpers</span> Check the desk’s records, answer patient texts, draft messages for staff to approve, suggest wider ranges.</div>
+        <div><span class="tag k-rule">Fixed rules</span> Anything safety-critical: the emergency reply, when to say “please call”.</div>
+      </div>
+      <div class="hero-cta">
+        <button id="demo" class="btn primary big">▶ Watch a day play out</button>
+      </div>
+      <p class="small muted">About 4 minutes: one recorded afternoon. <a href="#flow" data-view-link="flow" data-scroll="design-decisions">Tested on 140 simulated days. See how it was iterated through →</a></p>
+      <details class="setup card" id="setup">
+        <summary><b>Try a different day</b> <span class="small muted">· pick the kind of day and the crowd, and decide approvals yourself</span></summary>
+        <div class="setup-body">
+          <div class="path path-sim">
+        <div class="field field-day">
+          <label class="field-label" for="scenario">Kind of day</label>
+          <select id="scenario"></select>
+          <p class="hint"><span id="scenario-desc"></span> <a href="#about-days" class="more" data-more="days">All kinds of day</a></p>
+        </div>
+        <div class="field field-seed">
+          <label class="field-label" for="seed">Patient mix</label>
+          <div class="mix-row"><input id="seed" type="number" min="0" step="1" aria-describedby="mix-hint">
+            <button type="button" id="shuffle" class="btn" title="Pick a new patient mix">Try a different crowd</button></div>
+          <p class="hint" id="mix-hint">Who shows up, when, and how long visits take. Same number, same afternoon. <a href="#about-seed" class="more" data-more="seed">How this works</a></p>
+        </div>
+        <div class="field">
+          <label class="field-label" for="approver">Approvals by</label>
+          <select id="approver">
+            <option value="persona">the front desk</option>
+            <option value="human">me</option>
+          </select>
+          <p class="hint" id="approver-desc"></p>
+        </div>
+        <div class="field">
+          <span class="field-label">&nbsp;</span>
+          <button id="start" class="btn primary">Run simulation</button>
+          <p class="hint">People follow written rules, computed live. Free.</p>
+        </div>
+          </div>
+    <details class="about" id="about">
+      <summary class="sr-only">About kinds of day and patient mixes</summary>
+      <div class="about-body">
+        <section id="about-days"><h3>Kinds of day</h3><dl id="days-list"></dl></section>
+        <section id="about-seed"><h3>Patient mix</h3>
+          <p>The kind of day sets the situation, like Kim on the desk with a 3 PM rush. The patient mix picks the particular crowd: who walks in and when, and how long each visit takes.</p>
+          <p>The same number always plays out exactly the same afternoon, so a problem can be found again and re-checked after a fix. “Try a different crowd” picks a new number. The tests run 20 patient mixes of every kind of day.</p></section>
+        <button type="button" class="btn small" id="about-close">Close</button>
+      </div>
+    </details>
+        </div>
+      </details>
+    </div>
+  </section>
+
+  <!-- the guided path ("Watch a day play out"): one stop at a time, kept on screen -->
+  <aside id="tour" class="tour card" aria-label="Guided path" aria-live="polite" hidden></aside>
+
+  <!-- when something goes wrong: what the patient sees -->
+  <section class="wrong" aria-label="When something goes wrong">
+    <div class="sec-head"><div><h2>When something goes wrong, what the patient sees</h2><p class="small muted">Word for word what the product sends. Only the delay text can be drafted by an AI helper, and the desk approves it first.</p></div></div>
+    <div class="wrong-grid" id="wrong-grid"></div>
+  </section>
+
+  <!-- 3: the demo -->
+  <section class="demo-sec" id="demo-sec" aria-label="The demo">
+    <div class="sec-head"><span class="secnum">1</span><div><h2>Minute by minute</h2><p class="small muted">What’s happening at this minute, and what the front desk sees. The play bar stays at the bottom of the screen.</p></div></div>
+    <article class="caption" aria-live="polite">
+      <div class="cap-time mono"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span id="cap-time">Not started</span></div>
+      <div class="cap-text"><h3 id="cap-title">Press “Watch a day play out” to start</h3>
+      <p id="cap-body">A recorded afternoon at a small clinic, from opening to close.</p></div>
+    </article>
+    <div class="stage">
+    <section class="desk-col" aria-label="Staff console">
+      <div class="col-head">What the front desk sees</div>
+      <div class="tablet">
+        <div class="tablet-head">
+          <div class="who"><div class="avatar" id="desk-initial" aria-hidden="true">?</div>
+            <div><div class="who-name" id="desk-name">Front desk</div><div class="small muted">simulated staff member (test actor)</div></div></div>
+          <span class="tag k-rule mono" id="desk-time">–</span>
+        </div>
+        <div class="stats" id="stats"></div>
+        <div id="estimate" class="est-wrap"></div>
+        <div id="flags"></div>
+        <div id="inbox"></div>
+        <details class="line"><summary>Show more: recent decisions, who’s in a room, the full line</summary>
+          <div class="sub-head">Recent decisions</div>
+          <div id="decided"></div>
+          <div class="sub-head">In a room</div>
+          <div id="inroom"></div>
+          <div class="cols2">
+            <div><div class="sub-head">Scheduled</div><div id="queue"></div></div>
+            <div><div class="sub-head">Walk-ins</div><div id="walkins"></div></div>
+          </div>
+        </details>
+        <p class="note">Shows only what the front desk recorded, not what really happened.</p>
+      </div>
+    </section>
+    </div>
+  </section>
+
+  <!-- 4: behind the demo -->
+  <section class="card bts" id="bts" aria-label="Behind the demo, right now">
+    <div class="sec-head"><span class="secnum">2</span><div><h2>Behind the demo<span id="bts-time"></span></h2><p class="small muted">Which parts of the system acted just now, in order, and the safety promise checked.</p></div></div>
+    <div class="key"><span class="tag k-sim">Simulated person (test actor)</span><span class="tag k-ai">Product AI agent</span><span class="tag k-rule">Fixed rule (plain code)</span><span class="tag k-staff">Staff decision</span><span class="tag k-out">What patients see</span></div>
+    <div class="steps" id="bts-steps"></div>
+    <div class="bts-checks" id="bts-checks"></div>
+    <div class="cap-why"><div class="eyebrow">Why it matters</div><p id="cap-why">A learning exercise from <a href="https://anthropic.skilljar.com/ai-fluency-for-builders" target="_blank" rel="noopener">a Claude Academy course I took</a>. Simulated people, real product code: automated checks grade every promise from the logs, and they’ve caught real bugs along the way.</p></div>
+    <div class="teasers">
+      <a href="#flow" data-view-link="flow" class="teaser"><b>How it connects</b><span>Which parts are AI and which are plain code, and how much each may do on its own.</span></a>
+      <a href="#evals" data-view-link="evals" class="teaser"><b>Evals</b><span id="teaser-evals">Every promise is an automated check, run on 140 simulated days.</span></a>
+      <a href="#evals" data-view-link="evals" class="teaser"><b>Did it help?</b><span>People who left before being seen, with and without the product, and modeled cost. On the Evals screen.</span></a>
+    </div>
+  </section>
+
+  <!-- 5: limits -->
+  <section class="purpose" aria-label="What this demo can't show">
+    <div class="limits">
+      <div><h3>What this demo shows, and what it can’t</h3><p>A learning exercise from <a href="https://anthropic.skilljar.com/ai-fluency-for-builders" target="_blank" rel="noopener">a Claude Academy course I took</a>. Simulated people, real product code: automated checks grade every promise from the logs, and they’ve caught real bugs along the way.</p><p>It shows how the product behaves when the people feeding it are imperfect: staff who fall behind, patients who arrive late or text about something urgent.</p></div>
+      <ul><li>No real clinic, staff member or patient has used it yet.</li><li>Every person and visit is synthetic; costs and staff time are modeled.</li><li>No triage or medical advice anywhere.</li><li><a href="https://github.com/bessiec/clinic-waittime-demo" target="_blank" rel="noopener">Read how it’s built on GitHub</a></li></ul>
+    </div>
+  </section>
+</main>
+
+<!-- ============================================================ HOW IT CONNECTS -->
+<main id="view-flow" class="view" hidden aria-label="How the parts connect">
+  <div class="view-head">
+    <div class="eyebrow">2 · How it works</div>
+    <h1>How it works</h1>
+    <p class="lede">Simulated people create the day. The product reads what they record and decides what patients see. Click any part to see its job, how much it may do on its own, and which checks guard it.</p>
+  </div>
+  <div class="key"><span class="tag k-sim">Simulated person (test actor)</span><span class="tag k-ai">Product AI agent</span><span class="tag k-rule">Fixed rule (plain code)</span><span class="tag k-staff">Staff decision</span><span class="tag k-out">What patients see</span></div>
+  <div class="flow-grid">
+    <div class="flow-main" id="flow-main"></div>
+    <aside class="card flow-detail" id="flow-detail" aria-live="polite"></aside>
+  </div>
+  <section id="design-decisions" class="decisions-sec" aria-label="How it was iterated through">
+    <h2 class="h2" style="margin:0">How it was iterated through</h2>
+    <p class="small muted" style="margin:4px 0 12px">The big calls behind the design: the question, the options, what the evidence said, what was chosen, and what it cost. Several went against the option that measured better, for a reason.</p>
+    <div class="decisions" id="decisions-log"></div>
+  </section>
+  <p class="next-link"><a href="#evals" data-view-link="evals">Next: the evals →</a></p>
+  <footer class="foot">Simulation, synthetic data. No triage or medical advice anywhere in the product.</footer>
+</main>
+
+<!-- ============================================================ PROMISES AND GOALS -->
+<main id="view-evals" class="view" hidden aria-label="Evals">
+  <div class="view-head row-between">
+    <div>
+      <div class="eyebrow">3 · Evals</div>
+      <h1>Evals</h1>
+      <p class="lede" id="prom-lede">Every promise the product makes is an automated check, run on many simulated days. Safety promises must hold on every single day. Accuracy goals are reported honestly, including the ones not met yet.</p>
+      <p class="small muted">Click any promise or goal to see how it’s tested and a real example.</p>
+    </div>
+    <div class="row" style="gap:8px;flex-wrap:wrap">
+      <button type="button" id="toggle-ids" class="btn ghost" aria-pressed="false" title="Show the check IDs used in SPEC.md">Show test IDs</button>
+    </div>
+  </div>
+  <div id="promises"></div>
+  <section class="card" id="helped" aria-label="Did it help?">
+    <div style="display:flex;gap:12px;align-items:center"><span class="secnum">3</span><div><div class="h2" style="margin:0">Did it help? <span class="tag k-model">Money and staff time are modeled</span></div>
+      <div class="small muted">Each day is played twice with the same patients: once with the product, once without. These show how the parts relate in the simulation, not a forecast for a real clinic.</div></div></div>
+    <div id="results-head"></div>
+    <details class="allnums"><summary>See all the numbers</summary>
+      <div id="results-suite"></div>
+      <h3 class="h3">The day you’re viewing</h3>
+      <div id="finance"></div>
+      <section class="card"><div class="h3">Trend across saved test runs <span class="muted small" id="trend-note"></span></div><div id="trend"></div></section>
+  <section class="limits">
+    <div><h2>What these numbers can’t tell you</h2><p>This is a simulated clinic with synthetic people. Visit lengths and arrivals follow published averages, not one clinic’s records.</p></div>
+    <ul><li>No front-desk worker, clinician or patient has used it yet.</li><li>Staff time and costs are modeled, not measured.</li><li>Not connected to a real scheduling system; no real texts are sent.</li><li>No compliance or privacy review has been done.</li></ul>
+  </section>
+    </details>
+  </section>
+  <div id="promises-mid"></div>
+  <section class="card" aria-label="What the evals caught">
+    <div style="display:flex;gap:12px;align-items:center"><span class="secnum">6</span><div class="h2" style="margin:0">What the tests caught</div></div>
+    <p class="small muted" style="margin:4px 0 12px">Real problems found while building this, newest first: by the checks above, and sometimes by hand. Every one is written up in the <a href="https://github.com/bessiec/clinic-waittime-demo/blob/main/FAILURE_LOG.md" target="_blank" rel="noopener">failure log</a> with its cause and fix.</p>
+    <div class="caught" id="caught"></div>
+  </section>
+  <div id="promises-tail"></div>
+  <p class="next-link"><a href="#inspect" data-view-link="inspect">Want to check the work? Open the raw logs for any day →</a></p>
+  <footer class="foot">Simulation, synthetic data. Scores describe the simulated clinic, not a real one.</footer>
+</main>
+
+
+<!-- ============================================================ TEST ACTORS -->
+<main id="view-actors" class="view" hidden aria-label="Test actors">
+  <div class="view-head">
+    <div class="eyebrow">More detail</div>
+    <h1>Test actors</h1>
+    <p class="lede">The simulated people who create each day. Each one is a persona prompt with habits, including mistakes on purpose. A fidelity check grades whether each one kept its habits, so the test stays realistic.</p>
+  </div>
+  <div id="agents"></div>
+  <footer class="foot">Simulation, synthetic data. Test actors and the product never share a prompt or an AI call.</footer>
+</main>
+
+<!-- ============================================================ RUN INSPECTOR -->
+<main id="view-inspect" class="view" hidden aria-label="Run inspector">
+  <div class="view-head">
+    <div class="eyebrow">More detail</div>
+    <h1>Run inspector</h1>
+    <p class="lede">The raw view for checking the work: every check for this day with its evidence, a timeline of what each patient was told against what happened, and the full logs. Click a failure to jump to that minute.</p>
+  </div>
+  <div class="tabs" role="tablist">
+    <button role="tab" data-tab="live" class="on">This day</button>
+    <button role="tab" data-tab="suite">Last test run (all days)</button>
+  </div>
+  <div id="tab-live">
+    <section class="card">
+      <div class="h3">Checks for this day <span id="score-note" class="muted small"></span></div>
+      <div id="scorecard"></div>
+    </section>
+    <section class="card">
+      <div class="h3">Timeline: what each patient was told vs what happened</div>
+      <div class="legend" id="legend"></div>
+      <div id="timeline" class="timeline"></div>
+      <div id="tip" class="tip" hidden></div>
+    </section>
+    <div class="cols2">
+      <section class="card"><div class="h3" id="detail-title">Patient log</div><div id="detail" class="log"><p class="muted">Click a row in the timeline or a failure above.</p></div></section>
+      <section class="card"><div class="h3">Decisions and reasons</div><div id="decisions" class="log"></div></section>
+    </div>
+  </div>
+  <div id="tab-suite" hidden><section class="card"><div id="suite"></div></section></div>
+  <footer class="foot">Simulation, synthetic data.</footer>
+</main>
+
+</div>
+<script>window.STATIC_DEMO = true;</script>
+<script src="app.js"></script>
+</body>
+</html>

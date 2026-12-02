@@ -123,7 +123,60 @@ const ui = { pid: URLQ.get("pid") || "maria", lang: URLQ.get("lang") === "es" ? 
   view: "clinic", last: null, metaDone: false, inboxKey: "", detailKey: "", suites: null, showIds: false, goalSet: "tuning", flowSel: "estimator",
   desk: null, deskKey: "" };
 
+// ---------------------------------------------------------------- static mode (online demo, no server)
+// web/export_static.py saves the recorded day as files; here the page reads them instead of
+// calling the server, and runs the play clock itself. Other kinds of day and saved test days
+// need the local server, so those buttons explain that instead.
+const STATIC_MODE = !!window.STATIC_DEMO;
+const SD = { meta: null, phone: {}, state: {}, running: false, timer: null, speed: null, lastT: null, inited: false };
+const SPEED_MS = { "1x": 1000, "10x": 100, "60x": 17 };
+async function sget(path) { const r = await fetch(path); if (!r.ok) throw new Error("Couldn’t load " + path); return r.json(); }
+async function staticApi(path, body) {
+  const m = SD.meta || (SD.meta = await sget("data/meta.json"));
+  if (path.startsWith("/api/control")) return staticControl(body || {});
+  const u = new URL(path, location.href), q = u.searchParams, name = u.pathname.split("/").pop();
+  if (name === "state") {
+    let at = q.get("at");
+    if (!SD.inited) { SD.inited = true; if (at === null) { ui.at = m.preview_t; at = String(m.preview_t); } }   // open on a real page, like the local app
+    const t = at === null || at === "" ? m.end : Math.max(m.open_t, Math.min(+at, m.end));
+    SD.lastT = t;
+    const core = SD.state[t] || (SD.state[t] = await sget(`data/state/${t}.json`));
+    const pid = m.pids.includes(q.get("pid")) ? q.get("pid") : m.pids[0], lang = q.get("lang") === "es" ? "es" : "en";
+    const ph = SD.phone[`${pid}-${lang}`] || (SD.phone[`${pid}-${lang}`] = await sget(`data/phone/${pid}-${lang}.json`));
+    let best = null; for (const k of Object.keys(ph)) if (+k <= t && (best === null || +k > best)) best = +k;
+    const end = t === m.end;
+    return { meta: { ...m.meta, speed: SD.speed || m.meta.speed }, loaded: true, phone: ph[best], staff: core.staff, observer: core.observer,
+      scorecard: m.scorecard, finance: m.finance,
+      control: { ...m.control, mode: "live", running: SD.running, done: end, now: m.end, t, time: core.control.time, following: end,
+                 can_act: false, human_approver: false, queued_actions: 0, stopped_by: null } };
+  }
+  if (name === "patient") {
+    const d = await sget(`data/patients/${encodeURIComponent(q.get("pid"))}.json`), at = q.get("at");
+    if (at) d.log = d.log.filter((e) => e.t <= +at);
+    return d;
+  }
+  if (["suites", "agents", "stops", "texts"].includes(name)) return sget(`data/${name}.json`);
+  throw new Error("This works when you run the demo on your own computer (see the README).");
+}
+function staticControl(b) {
+  const m = SD.meta, a = b.action;
+  const stop = () => { SD.running = false; clearInterval(SD.timer); SD.timer = null; };
+  const from = () => (ui.at !== null ? ui.at : SD.lastT ?? m.open_t);
+  if (a === "play") {
+    let t = from(); if (t >= m.end) t = m.open_t;
+    ui.at = t; stop(); SD.running = true;
+    SD.timer = setInterval(() => { if (ui.at === null || ui.at >= m.end) { stop(); ui.at = null; } else ui.at += 1; poll(true); },
+                           SPEED_MS[SD.speed || m.meta.speed] || 1000);
+  } else if (a === "pause") { ui.at = from(); stop(); }
+  else if (a === "speed") { SD.speed = b.speed; if (SD.running) staticControl({ action: "play" }); }
+  else if (a === "step") { const t = Math.min(m.end, from() + (b.n || 1)); stop(); ui.at = t; }
+  else if (a === "to_end") { stop(); ui.at = null; }
+  else if (a === "start_demo" || a === "replay") { stop(); ui.at = m.open_t; }
+  else throw new Error("This works when you run the demo on your own computer (see the README). The online version replays the recorded afternoon.");
+  return { ok: true };
+}
 async function api(path, body) {
+  if (STATIC_MODE) return staticApi(path, body);
   const opt = body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {};
   if (location.protocol === "file:") throw new Error("This page was opened as a file, so it can't reach the simulation. Run  python3 -m web  in a terminal and open http://127.0.0.1:8000");
   let r;
@@ -200,7 +253,7 @@ $("start").onclick = async () => {   // load the chosen day, bring the phone int
   control({ action: "play" });
 };
 $("play").onclick = () => control({ action: ui.last?.control?.running ? "pause" : "play" });
-$("step").onclick = () => { ui.at = null; control({ action: "step" }); };
+$("step").onclick = () => { if (!STATIC_MODE) ui.at = null; control({ action: "step" }); };
 $("toend").onclick = () => { ui.at = null; control({ action: "to_end" }); };
 $("replay").onclick = () => { ui.at = null; control({ action: "replay" }); };
 $("demo").onclick = $("demo-bar").onclick = startTour;
@@ -760,6 +813,10 @@ function evalCard(cid, checks) {
       ${hist.length > 1 ? `<div class="sub-head" style="margin-top:12px">Over time (oldest first)</div><ul class="ev-hist">${hist.join("")}</ul>` : ""}</div></div>`;
 }
 async function openSaved(suite, r) {
+  if (STATIC_MODE) {   // saved test days live on the local machine, not in the online demo
+    $("err").textContent = "Opening a saved test day works when you run the demo on your own computer (see the README). The online version replays the recorded afternoon.";
+    return;
+  }
   ui.selected = null; ui.focusT = null;   // a different run: old patient ids mean other people
   $("detail").innerHTML = ""; $("detail-title").textContent = "Patient log";
   await control({ action: "open_saved", suite, scenario: r.scenario, seed: r.seed });
@@ -1038,7 +1095,7 @@ const WRONG = {
   es: null };
 let fixedTexts = null;
 async function renderWrong() {
-  try { fixedTexts = fixedTexts || await (await fetch("/api/texts")).json(); } catch (e) { return; }
+  try { fixedTexts = fixedTexts || await api("/api/texts"); } catch (e) { return; }
   const T = fixedTexts[ui.lang] || fixedTexts.en;
   $("wrong-grid").innerHTML = WRONG.en.map(([k, title, why]) =>
     `<div class="wcard"><b>${esc(title)}</b><div class="says">${esc(T[k])}</div><div class="why">${esc(why)}</div></div>`).join("");
@@ -1055,3 +1112,9 @@ function setTheme(t) {
 }
 setTheme(document.documentElement.dataset.theme === "dark" ? "dark" : "light");
 $("theme-toggle").onclick = () => setTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+
+// Online demo: "Try a different day" needs the local server, so say how instead.
+if (STATIC_MODE) {
+  const body = document.querySelector("#setup .setup-body");
+  if (body) { [...body.children].forEach((e) => (e.hidden = true)); body.insertAdjacentHTML("afterbegin", `<p style="margin:12px 0">This online version replays one recorded afternoon. To run other kinds of day, different crowds, or approve suggestions yourself, run it on your own computer: it’s two commands, in the <a href="https://github.com/bessiec/clinic-waittime-demo#watch-it-about-4-minutes" target="_blank" rel="noopener">README</a>.</p>`); }
+}
